@@ -1,0 +1,68 @@
+from pathlib import Path
+from typing import Optional
+
+try:
+    from backend.app.config import (
+        DATA_DIR,
+        get_graph_store_backend,
+        get_result_store_backend,
+        get_vector_store_backend,
+    )
+    from backend.app.storage.faiss_store import FaissVectorStore
+    from backend.app.storage.interfaces import GraphStore, ResultStore, VectorStore
+    from backend.app.storage.json_store import JsonResultStore
+    from backend.app.storage.networkx_store import NetworkxGraphStore
+except ImportError:
+    from app.config import (
+        DATA_DIR,
+        get_graph_store_backend,
+        get_result_store_backend,
+        get_vector_store_backend,
+    )
+    from app.storage.faiss_store import FaissVectorStore
+    from app.storage.interfaces import GraphStore, ResultStore, VectorStore
+    from app.storage.json_store import JsonResultStore
+    from app.storage.networkx_store import NetworkxGraphStore
+
+
+def get_result_store(data_dir: Optional[Path] = None, backend: Optional[str] = None) -> ResultStore:
+    target_dir = Path(data_dir) if data_dir is not None else DATA_DIR
+    selected = (backend or get_result_store_backend()).strip().lower()
+    if selected == "json":
+        return JsonResultStore(target_dir)
+    raise ValueError(
+        f"Unsupported RESULT_STORE='{selected}'. Valid options in Phase 1: json (postgres arrives in Phase 3)."
+    )
+
+
+def get_graph_store(data_dir: Optional[Path] = None, backend: Optional[str] = None) -> GraphStore:
+    target_dir = Path(data_dir) if data_dir is not None else DATA_DIR
+    selected = (backend or get_graph_store_backend()).strip().lower()
+    if selected == "networkx":
+        return NetworkxGraphStore(target_dir)
+    raise ValueError(
+        f"Unsupported GRAPH_STORE='{selected}'. Valid options in Phase 1: networkx (neo4j arrives in Phase 5)."
+    )
+
+
+def get_vector_store(data_dir: Optional[Path] = None, backend: Optional[str] = None) -> VectorStore:
+    target_dir = Path(data_dir) if data_dir is not None else DATA_DIR
+    selected = (backend or get_vector_store_backend()).strip().lower()
+    if selected == "faiss":
+        return FaissVectorStore(target_dir)
+    raise ValueError(
+        f"Unsupported VECTOR_STORE='{selected}'. Valid options in Phase 1: faiss (pgvector arrives in Phase 4)."
+    )
+
+
+__all__ = [
+    "ResultStore",
+    "GraphStore",
+    "VectorStore",
+    "JsonResultStore",
+    "NetworkxGraphStore",
+    "FaissVectorStore",
+    "get_result_store",
+    "get_graph_store",
+    "get_vector_store",
+]

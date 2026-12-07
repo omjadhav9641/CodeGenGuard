@@ -1,0 +1,245 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-risk-low: var(--risk-low);
+  --color-risk-low-bg: var(--risk-low-bg);
+  --color-risk-medium: var(--risk-medium);
+  --color-risk-medium-bg: var(--risk-medium-bg);
+  --color-risk-high: var(--risk-high);
+  --color-risk-high-bg: var(--risk-high-bg);
+}
+
+:root {
+  --background: #f8fafc;
+  --foreground: #0f172a;
+  --card: #ffffff;
+  --card-foreground: #0f172a;
+  --popover: #ffffff;
+  --popover-foreground: #0f172a;
+  --muted: #f1f5f9;
+  --muted-foreground: #475569;
+  --border: #e2e8f0;
+  --border-strong: #cbd5e1;
+  --input: #cbd5e1;
+  --ring: #4f46e5;
+  --primary: #4f46e5;
+  --primary-foreground: #ffffff;
+  --accent: #4f46e5;
+  --accent-hover: #4338ca;
+  --accent-soft: rgba(79, 70, 229, 0.1);
+  --accent-text: #4338ca;
+  --accent-foreground: #ffffff;
+  --backdrop: rgba(15, 23, 42, 0.42);
+
+  /* Compatibility aliases used by shell & ui primitives */
+  --bg-canvas: var(--background);
+  --bg-surface: var(--card);
+  --bg-elevated: var(--muted);
+  --bg-code: #f1f5f9;
+  --border-subtle: var(--border);
+  --text-primary: var(--foreground);
+  --text-secondary: var(--muted-foreground);
+  --text-muted: #475569;
+
+  /* Semantic risk tokens (WCAG AA on light backgrounds) */
+  --risk-low: #15803d;
+  --risk-low-bg: #dcfce7;
+  --risk-low-border: #86efac;
+
+  --risk-medium: #b45309;
+  --risk-med: #b45309;
+  --risk-medium-bg: #fef3c7;
+  --risk-med-bg: #fef3c7;
+  --risk-med-border: #fcd34d;
+
+  --risk-high: #be123c;
+  --risk-high-bg: #ffe4e6;
+  --risk-high-border: #fda4af;
+
+  /* Theme-aware hero gradient */
+  --hero-from: #047857;
+  --hero-via: #0f766e;
+  --hero-to: #0369a1;
+
+  /* Chart & Graph tokens */
+  --chart-grid: #e2e8f0;
+  --chart-axis: #475569;
+  --chart-1: #059669;
+  --chart-2: #0284c7;
+  --chart-3: #d97706;
+  --chart-4: #e11d48;
+  --chart-5: #4f46e5;
+
+  --graph-bg: #f8fafc;
+  --graph-node: #475569;
+  --graph-node-border: #cbd5e1;
+  --graph-node-text: #0f172a;
+  --graph-edge: #cbd5e1;
+
+  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.05), 0 1px 3px rgba(15, 23, 42, 0.04);
+  color-scheme: light;
+}
+
+.dark {
+  --background: #0b0f17;
+  --foreground: #f1f5f9;
+  --card: #111622;
+  --card-foreground: #f1f5f9;
+  --popover: #111622;
+  --popover-foreground: #f1f5f9;
+  --muted: #181f2e;
+  --muted-foreground: #94a3b8;
+  --border: #1f2739;
+  --border-strong: #303b54;
+  --input: #263046;
+  --ring: #6366f1;
+  --primary: #4f46e5;
+  --primary-foreground: #ffffff;
+  --accent: #6366f1;
+  --accent-hover: #4338ca;
+  --accent-soft: rgba(99, 102, 241, 0.16);
+  --accent-text: #a5b4fc;
+  --accent-foreground: #ffffff;
+  --backdrop: rgba(2, 6, 23, 0.65);
+
+  /* Compatibility aliases */
+  --bg-canvas: var(--background);
+  --bg-surface: var(--card);
+  --bg-elevated: var(--muted);
+  --bg-code: #0d121d;
+  --border-subtle: var(--border);
+  --text-primary: var(--foreground);
+  --text-secondary: var(--muted-foreground);
+  --text-muted: #8292a8;
+
+  /* Semantic risk tokens (WCAG AA on dark backgrounds) */
+  --risk-low: #4ade80;
+  --risk-low-bg: rgba(34, 197, 94, 0.14);
+  --risk-low-border: rgba(74, 222, 128, 0.3);
+
+  --risk-medium: #fbbf24;
+  --risk-med: #fbbf24;
+  --risk-medium-bg: rgba(245, 158, 11, 0.14);
+  --risk-med-bg: rgba(245, 158, 11, 0.14);
+  --risk-med-border: rgba(251, 191, 36, 0.3);
+
+  --risk-high: #fb7185;
+  --risk-high-bg: rgba(244, 63, 94, 0.15);
+  --risk-high-border: rgba(251, 113, 133, 0.32);
+
+  /* Theme-aware hero gradient */
+  --hero-from: #34d399;
+  --hero-via: #2dd4bf;
+  --hero-to: #22d3ee;
+
+  /* Chart & Graph tokens */
+  --chart-grid: #1f2739;
+  --chart-axis: #94a3b8;
+  --chart-1: #10b981;
+  --chart-2: #06b6d4;
+  --chart-3: #f59e0b;
+  --chart-4: #f43f5e;
+  --chart-5: #8b5cf6;
+
+  --graph-bg: #0b0f17;
+  --graph-node: #334155;
+  --graph-node-border: #475569;
+  --graph-node-text: #cbd5e1;
+  --graph-edge: #334155;
+
+  --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.35), 0 8px 24px rgba(0, 0, 0, 0.2);
+  color-scheme: dark;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-inter), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    transition: background-color 180ms ease, color 180ms ease;
+    overflow-x: hidden;
+  }
+
+  code,
+  pre,
+  .font-mono {
+    font-family: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+
+  *,
+  *::before,
+  *::after {
+    border-color: var(--border);
+  }
+}
+
+.theme-transition {
+  transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease, box-shadow 180ms ease;
+}
+
+.hero-gradient-text {
+  background-image: linear-gradient(90deg, var(--hero-from), var(--hero-via), var(--hero-to));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html,
+  body,
+  .theme-transition {
+    transition: none !important;
+  }
+}
+
+/* Scrollbar adapting to theme tokens */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: var(--background);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--muted-foreground);
+}
+
+/* Printable report styles */
+@media print {
+  aside,
+  header,
+  .no-print {
+    display: none !important;
+  }
+  main {
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: 100% !important;
+  }
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+}
