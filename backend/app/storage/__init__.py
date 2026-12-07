@@ -12,6 +12,7 @@ try:
     from backend.app.storage.interfaces import GraphStore, ResultStore, VectorStore
     from backend.app.storage.json_store import JsonResultStore
     from backend.app.storage.networkx_store import NetworkxGraphStore
+    from backend.app.storage.postgres_store import PostgresResultStore
 except ImportError:
     from app.config import (
         DATA_DIR,
@@ -23,6 +24,7 @@ except ImportError:
     from app.storage.interfaces import GraphStore, ResultStore, VectorStore
     from app.storage.json_store import JsonResultStore
     from app.storage.networkx_store import NetworkxGraphStore
+    from app.storage.postgres_store import PostgresResultStore
 
 
 def get_result_store(data_dir: Optional[Path] = None, backend: Optional[str] = None) -> ResultStore:
@@ -30,8 +32,10 @@ def get_result_store(data_dir: Optional[Path] = None, backend: Optional[str] = N
     selected = (backend or get_result_store_backend()).strip().lower()
     if selected == "json":
         return JsonResultStore(target_dir)
+    if selected == "postgres":
+        return PostgresResultStore()
     raise ValueError(
-        f"Unsupported RESULT_STORE='{selected}'. Valid options in Phase 1: json (postgres arrives in Phase 3)."
+        f"Unsupported RESULT_STORE='{selected}'. Valid options: json, postgres."
     )
 
 
@@ -60,6 +64,7 @@ __all__ = [
     "GraphStore",
     "VectorStore",
     "JsonResultStore",
+    "PostgresResultStore",
     "NetworkxGraphStore",
     "FaissVectorStore",
     "get_result_store",
