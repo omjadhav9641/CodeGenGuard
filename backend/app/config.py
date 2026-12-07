@@ -31,3 +31,25 @@ def get_vector_store_backend() -> str:
 def get_parser_backend() -> str:
     load_project_env()
     return (os.environ.get("PARSER") or "ast").strip().lower()
+
+
+def get_postgres_dsn() -> str:
+    load_project_env()
+    direct = (os.environ.get("DATABASE_URL") or "").strip()
+    if direct:
+        return direct
+    host = os.environ.get("POSTGRES_HOST", "127.0.0.1")
+    port = os.environ.get("POSTGRES_PORT", "5432")
+    db = os.environ.get("POSTGRES_DB", "codegenguard")
+    user = os.environ.get("POSTGRES_USER", "codegenguard")
+    pw = os.environ.get("POSTGRES_PASSWORD", "")
+    return f"postgresql://{user}:{pw}@{host}:{port}/{db}"
+
+
+def get_neo4j_settings() -> dict:
+    load_project_env()
+    return {
+        "uri": os.environ.get("NEO4J_URI", "bolt://127.0.0.1:7687"),
+        "user": os.environ.get("NEO4J_USER", "neo4j"),
+        "password": os.environ.get("NEO4J_PASSWORD", ""),
+    }

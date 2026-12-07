@@ -22,6 +22,11 @@ try:
     from backend.app.ml.predict import predict_repo_ml_risk
     from backend.app.rag.pipeline import answer_repo_question
     from backend.app.storage import get_graph_store, get_result_store
+    from backend.app.storage.db_health import (
+        check_neo4j_connection,
+        check_postgres_connection,
+        get_active_stack_info,
+    )
 except ImportError:
     from app.config import DATA_DIR, PROJECT_ROOT, load_project_env
     from app.ingest import clone_or_locate_repo, find_python_files, sanitize_repo_id, normalize_repo_input
@@ -33,6 +38,11 @@ except ImportError:
     from app.ml.predict import predict_repo_ml_risk
     from app.rag.pipeline import answer_repo_question
     from app.storage import get_graph_store, get_result_store
+    from app.storage.db_health import (
+        check_neo4j_connection,
+        check_postgres_connection,
+        get_active_stack_info,
+    )
 
 load_project_env()
 DATA_DIR.mkdir(parents=True, exist_ok=True)
@@ -178,6 +188,27 @@ def health_check():
         "service": "CodeGenGuard",
         "version": "1.0.0",
         "storage": str(DATA_DIR),
+    }
+
+
+@app.get("/health/databases")
+def database_health_check():
+    pg_res: Dict[str, Any]
+    neo_res: Dict[str, Any]
+    try:
+        pg_res = check_postgres_connection()
+    except Exception as exc:
+        pg_res = {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
+
+    try:
+        neo_res = check_neo4j_connection()
+    except Exception as exc:
+        neo_res = {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
+
+    return {
+        "active_backends": get_active_stack_info(),
+        "postgres": pg_res,
+        "neo4j": neo_res,
     }
 
 
