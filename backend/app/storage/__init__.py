@@ -11,6 +11,7 @@ try:
     from backend.app.storage.faiss_store import FaissVectorStore
     from backend.app.storage.interfaces import GraphStore, ResultStore, VectorStore
     from backend.app.storage.json_store import JsonResultStore
+    from backend.app.storage.neo4j_store import Neo4jGraphStore
     from backend.app.storage.networkx_store import NetworkxGraphStore
     from backend.app.storage.pgvector_store import PgvectorVectorStore
     from backend.app.storage.postgres_store import PostgresResultStore
@@ -24,6 +25,7 @@ except ImportError:
     from app.storage.faiss_store import FaissVectorStore
     from app.storage.interfaces import GraphStore, ResultStore, VectorStore
     from app.storage.json_store import JsonResultStore
+    from app.storage.neo4j_store import Neo4jGraphStore
     from app.storage.networkx_store import NetworkxGraphStore
     from app.storage.pgvector_store import PgvectorVectorStore
     from app.storage.postgres_store import PostgresResultStore
@@ -46,8 +48,10 @@ def get_graph_store(data_dir: Optional[Path] = None, backend: Optional[str] = No
     selected = (backend or get_graph_store_backend()).strip().lower()
     if selected == "networkx":
         return NetworkxGraphStore(target_dir)
+    if selected == "neo4j":
+        return Neo4jGraphStore()
     raise ValueError(
-        f"Unsupported GRAPH_STORE='{selected}'. Valid options in Phase 1: networkx (neo4j arrives in Phase 5)."
+        f"Unsupported GRAPH_STORE='{selected}'. Valid options: networkx, neo4j."
     )
 
 
@@ -70,6 +74,7 @@ __all__ = [
     "JsonResultStore",
     "PostgresResultStore",
     "NetworkxGraphStore",
+    "Neo4jGraphStore",
     "FaissVectorStore",
     "PgvectorVectorStore",
     "get_result_store",

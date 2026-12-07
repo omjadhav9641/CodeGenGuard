@@ -4,10 +4,14 @@ from typing import Any, Dict, List, Optional
 try:
     from backend.app.config import DATA_DIR
     from backend.app.storage.json_store import JsonResultStore
+    from backend.app.storage.neo4j_store import Neo4jGraphStore
+    from backend.app.storage.networkx_store import NetworkxGraphStore
     from backend.app.storage.postgres_store import PostgresResultStore
 except ImportError:
     from app.config import DATA_DIR
     from app.storage.json_store import JsonResultStore
+    from app.storage.neo4j_store import Neo4jGraphStore
+    from app.storage.networkx_store import NetworkxGraphStore
     from app.storage.postgres_store import PostgresResultStore
 
 
@@ -76,6 +80,34 @@ def migrate_json_to_postgres(
     }
 
 
+def migrate_json_graphs_to_neo4j(
+    data_dir: Optional[Path] = None,
+) -> Dict[str, Any]:
+    """Idempotently migrate existing graph.json files from data/ into Neo4j."""
+    src_dir = Path(data_dir) if data_dir is not None else DATA_DIR
+    nx_store = NetworkxGraphStore(src_dir)
+    neo_store = Neo4jGraphStore()
+    migrated: List[str] = []
+
+    try:
+        if src_dir.exists():
+            for item in sorted(src_dir.iterdir()):
+                if item.is_dir() and item.name not in ("repos", "experiments"):
+                    g_data = nx_store.get_graph(item.name)
+                    if g_data is not None:
+                        neo_store.save_graph(item.name, g_data)
+                        migrated.append(item.name)
+    finally:
+        neo_store.close()
+
+    return {
+        "migrated_graphs": migrated,
+        "graph_count": len(migrated),
+    }
+
+
 if __name__ == "__main__":
-    summary = migrate_json_to_postgres()
-    print(f"PostgreSQL migration complete: {summary}")
+    pg_summary = migrate_json_to_postgres()
+    neo_summary = migrate_json_graphs_to_neo4j()
+    print(f"PostgreSQL migration complete: {pg_summary}")
+    print(f"Neo4j graph migration complete: {neo_summary}")
