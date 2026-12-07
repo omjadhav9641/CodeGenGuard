@@ -213,17 +213,28 @@ def build_repo_knowledge_chunks(
 
     # 1. Code chunks & docs chunks from repository files
     if repo_path and repo_path.is_dir():
-        if py_files is None:
-            try:
-                from backend.app.ingest import find_python_files
-            except ImportError:
-                from app.ingest import find_python_files
-            py_files = find_python_files(repo_path)
+        try:
+            from backend.app.config import get_parser_backend
+            from backend.app.ingest import find_source_files
+            from backend.app.parsers import get_parser
+        except ImportError:
+            from app.config import get_parser_backend
+            from app.ingest import find_source_files
+            from app.parsers import get_parser
 
+        if py_files is None:
+            py_files = find_source_files(repo_path)
+
+        parser_mode = get_parser_backend()
         for rel_p in py_files:
             full_p = repo_path / rel_p
             if full_p.is_file():
-                chunks.extend(chunk_python_file_ast(full_p, rel_p.as_posix()))
+                ext = full_p.suffix.lower()
+                if parser_mode == "treesitter" or ext != ".py":
+                    parser = get_parser("treesitter" if ext != ".py" else None)
+                    chunks.extend(parser.extract_chunks(full_p, rel_p.as_posix()))
+                else:
+                    chunks.extend(chunk_python_file_ast(full_p, rel_p.as_posix()))
 
         chunks.extend(chunk_docs_in_repo(repo_path))
 

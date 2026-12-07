@@ -209,20 +209,29 @@ def _get_dir_size(path: Path) -> int:
     return total
 
 
-def find_python_files(repo_path: Path) -> List[Path]:
+def find_source_files(
+    repo_path: Path,
+    extensions: Optional[Tuple[str, ...]] = None,
+) -> List[Path]:
     """
-    Collect all relevant .py files inside repo_path.
-    Skips venv, .git, node_modules, build, dist, __pycache__, egg-info,
-    and tests data folders > 1MB.
-    Returns relative paths with forward slashes.
+    Collect all relevant source files matching `extensions` (or active parser's extensions)
+    inside repo_path. Skips venv, .git, node_modules, build, dist, __pycache__, egg-info,
+    minified JS bundles, and tests data folders > 1MB.
     """
-    python_files: List[Path] = []
+    if extensions is None:
+        try:
+            from backend.app.parsers import get_parser
+        except ImportError:
+            from app.parsers import get_parser
+        extensions = get_parser().supported_extensions()
+
+    ext_set = {e.lower() for e in extensions}
+    source_files: List[Path] = []
     repo_path = repo_path.resolve()
 
     for root, dirs, files in os.walk(repo_path, topdown=True):
         current_dir = Path(root)
 
-        # Filter dirs in-place to avoid descending into skipped folders
         dirs_to_remove = []
         for d in dirs:
             low = d.lower()
@@ -231,7 +240,6 @@ def find_python_files(repo_path: Path) -> List[Path]:
                 continue
 
             sub_path = current_dir / d
-            # Skip tests data folders > 1MB
             rel_parts = [p.lower() for p in sub_path.relative_to(repo_path).parts]
             has_test = any("test" in part for part in rel_parts)
             has_data = any("data" in part or "fixture" in part for part in rel_parts)
@@ -246,9 +254,12 @@ def find_python_files(repo_path: Path) -> List[Path]:
             dirs.remove(d)
 
         for file in files:
-            if file.endswith(".py"):
+            low_name = file.lower()
+            if low_name.endswith((".min.js", ".bundle.js")):
+                continue
+            ext = Path(low_name).suffix
+            if ext in ext_set:
                 file_path = current_dir / file
-                # Check individual file size if it's inside test/data
                 rel_parts = [p.lower() for p in file_path.relative_to(repo_path).parts]
                 if any("test" in p for p in rel_parts) and any("data" in p for p in rel_parts):
                     try:
@@ -256,6 +267,13 @@ def find_python_files(repo_path: Path) -> List[Path]:
                             continue
                     except Exception:
                         pass
-                python_files.append(file_path.relative_to(repo_path))
+                source_files.append(file_path.relative_to(repo_path))
 
-    return sorted(python_files, key=lambda p: p.as_posix())
+    return sorted(source_files, key=lambda p: p.as_posix())
+
+
+def find_python_files(repo_path: Path) -> List[Path]:
+    """
+    Collect all relevant .py files inside repo_path.
+    """
+    return find_source_files(repo_path, extensions=(".py",))

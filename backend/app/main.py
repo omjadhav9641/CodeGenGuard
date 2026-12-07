@@ -13,7 +13,7 @@ from pydantic import BaseModel
 # Flexible import support whether launched from backend/ or project root
 try:
     from backend.app.config import DATA_DIR, PROJECT_ROOT, load_project_env
-    from backend.app.ingest import clone_or_locate_repo, find_python_files, sanitize_repo_id, normalize_repo_input
+    from backend.app.ingest import clone_or_locate_repo, find_python_files, find_source_files, sanitize_repo_id, normalize_repo_input
     from backend.app.metrics import compute_repo_metrics
     from backend.app.gitstats import analyze_git_history
     from backend.app.graph import build_dependency_graph
@@ -29,7 +29,7 @@ try:
     )
 except ImportError:
     from app.config import DATA_DIR, PROJECT_ROOT, load_project_env
-    from app.ingest import clone_or_locate_repo, find_python_files, sanitize_repo_id, normalize_repo_input
+    from app.ingest import clone_or_locate_repo, find_python_files, find_source_files, sanitize_repo_id, normalize_repo_input
     from app.metrics import compute_repo_metrics
     from app.gitstats import analyze_git_history
     from app.graph import build_dependency_graph
@@ -119,15 +119,15 @@ def _run_full_analysis(repo_input: str, repo_id: str):
             _write_status(repo_id, repo_input, "failed", "Repository clone/location failed.", error=str(e))
             return
 
-        _write_status(repo_id, repo_input, "running", "Discovering Python files...")
-        py_files = find_python_files(repo_path)
+        _write_status(repo_id, repo_input, "running", "Discovering source files...")
+        py_files = find_source_files(repo_path)
         if not py_files:
             _write_status(
                 repo_id,
                 repo_input,
                 "failed",
-                "No Python files found in repository.",
-                error="No valid .py files were found after applying filters.",
+                "No supported source files found in repository.",
+                error="No valid source files were found after applying filters.",
             )
             return
 
@@ -378,7 +378,7 @@ def get_repository_quality(id: str):
     repo_path = _resolve_existing_repo_path(id)
     if repo_path and metrics is not None and graph_data is not None:
         try:
-            py_files = find_python_files(repo_path)
+            py_files = find_source_files(repo_path)
             report = compute_repo_quality(
                 repo_path,
                 py_files,
@@ -523,6 +523,34 @@ def _compute_commits_over_time(repo_path: Optional[Path], risk_data: List[Dict[s
     return [{"month": m, "commits": c} for m, c in sorted(month_counts.items())]
 
 
+def _detect_primary_language(risk_data: List[Dict[str, Any]]) -> str:
+    counts: Counter = Counter()
+    ext_map = {
+        ".py": "Python",
+        ".js": "JavaScript",
+        ".jsx": "JavaScript",
+        ".mjs": "JavaScript",
+        ".cjs": "JavaScript",
+        ".ts": "TypeScript",
+        ".tsx": "TypeScript",
+        ".java": "Java",
+        ".go": "Go",
+    }
+    for r in risk_data:
+        lang = r.get("language")
+        if lang:
+            label = {"python": "Python", "javascript": "JavaScript", "typescript": "TypeScript", "java": "Java", "go": "Go"}.get(str(lang).lower(), str(lang).title())
+        else:
+            ext = Path(str(r.get("file", ""))).suffix.lower()
+            label = ext_map.get(ext, "Python")
+        counts[label] += 1
+    if not counts:
+        return "Python"
+    if len(counts) == 1:
+        return next(iter(counts))
+    return ", ".join(lang for lang, _ in counts.most_common(3))
+
+
 @app.get("/repos/{id}/overview")
 def get_repository_overview(id: str):
     risk_data = _get_result_store().get_risk_results(id)
@@ -564,7 +592,7 @@ def get_repository_overview(id: str):
 
         return {
             "repo_id": id,
-            "language": "Python",
+            "language": _detect_primary_language(risk_data),
             "file_count": file_count,
             "total_loc": total_loc,
             "total_functions": total_functions,

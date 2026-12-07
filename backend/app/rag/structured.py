@@ -44,8 +44,8 @@ _GENERIC_WORDS = {
 def find_mentioned_files(question: str, known_files: List[str]) -> List[str]:
     """Match file paths or module names mentioned in the question against known repo files."""
     q_low = question.lower()
-    # Extract explicit file-like tokens first (e.g., foo/bar.py or core.py)
-    py_tokens = re.findall(r"[a-zA-Z0-9_./\\-]+\.py", q_low)
+    # Extract explicit file-like tokens first (e.g., foo/bar.py or lib/app.js)
+    py_tokens = re.findall(r"[a-zA-Z0-9_./\\-]+\.(?:py|js|jsx|mjs|cjs|ts|tsx|java|go)", q_low)
     py_tokens = [t.replace("\\", "/").lstrip("./") for t in py_tokens]
 
     matches: List[tuple[int, str]] = []

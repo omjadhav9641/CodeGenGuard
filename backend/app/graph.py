@@ -1,46 +1,60 @@
 import ast
 import json
+import posixpath
 from pathlib import Path
 from typing import Dict, List, Set, Tuple, Any, Optional
 
 import networkx as nx
 
+try:
+    from backend.app.config import get_parser_backend
+    from backend.app.parsers import get_parser
+except ImportError:
+    from app.config import get_parser_backend
+    from app.parsers import get_parser
+
+_JS_TS_EXTS = (".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx")
+
 
 def build_repo_index(python_files: List[Path]) -> Dict[str, str]:
     """
-    Build lookup mappings for import resolution.
-    Maps dotted module representations and path variants to canonical relative file paths.
-    E.g.
-      'click/core.py' -> 'click/core.py'
-      'click.core' -> 'click/core.py'
-      'click' (from click/__init__.py) -> 'click/__init__.py'
-    Also handles 'src/' prefixes:
-      'src/click/core.py' -> 'click.core' and 'src.click.core'
+    Build lookup mappings for multi-language import resolution.
+    Maps dotted module representations, extensionless relative paths, index files,
+    Java package classes, and canonical paths to canonical relative file paths.
     """
     index: Dict[str, str] = {}
 
     for p in python_files:
         canonical = p.as_posix()
-        # Direct path match
         index[canonical] = canonical
 
-        # Dot-path without .py
-        if canonical.endswith(".py"):
+        low = canonical.lower()
+        if low.endswith(".py"):
             base = canonical[:-3]
             dot_path = base.replace("/", ".")
             index[dot_path] = canonical
-
-            # If it's __init__.py, package itself maps to __init__.py
             if base.endswith("/__init__"):
                 pkg_dot = base[:-9].replace("/", ".")
                 index[pkg_dot] = canonical
-
-            # Also support stripping leading 'src.'
             if dot_path.startswith("src."):
                 stripped = dot_path[4:]
                 index[stripped] = canonical
                 if stripped.endswith(".__init__"):
                     index[stripped[:-9]] = canonical
+        elif low.endswith(_JS_TS_EXTS):
+            stem = canonical.rsplit(".", 1)[0]
+            index.setdefault(stem, canonical)
+            if stem.endswith("/index"):
+                pkg_dir = stem[:-6]
+                if pkg_dir:
+                    index.setdefault(pkg_dir, canonical)
+        elif low.endswith(".java"):
+            dot_java = canonical[:-5].replace("/", ".")
+            index.setdefault(dot_java, canonical)
+        elif low.endswith(".go") and not low.endswith("_test.go"):
+            parent_dir = Path(canonical).parent.as_posix()
+            if parent_dir != ".":
+                index.setdefault(f"go_pkg:{parent_dir}", canonical)
 
     return index
 
@@ -118,23 +132,106 @@ def resolve_import_target(
     return list(targets)
 
 
+def _resolve_structured_import(
+    current_file: str,
+    imp: Dict[str, Any],
+    repo_index: Dict[str, str],
+) -> List[str]:
+    """Resolve structured parser import records across Python, JS/TS, Java, and Go."""
+    targets: Set[str] = set()
+    kind = imp.get("kind", "")
+    module = imp.get("module") or ""
+    names = imp.get("names") or []
+    level = int(imp.get("level") or 0)
+
+    current_dir = Path(current_file).parent.as_posix()
+    if current_dir == ".":
+        current_dir = ""
+
+    if kind == "import":
+        if module in repo_index:
+            targets.add(repo_index[module])
+        elif current_dir:
+            curr_dot = f"{current_dir.replace('/', '.')}.{module}".strip(".")
+            if curr_dot in repo_index:
+                targets.add(repo_index[curr_dot])
+    elif kind == "import_from":
+        if level > 0:
+            curr_parts = current_dir.split("/") if current_dir else []
+            pop_count = level - 1
+            if pop_count <= len(curr_parts):
+                target_base = curr_parts[: len(curr_parts) - pop_count] if pop_count > 0 else curr_parts
+                if module:
+                    target_base.extend(module.split("."))
+                base_dot = ".".join(p for p in target_base if p)
+                if base_dot in repo_index:
+                    targets.add(repo_index[base_dot])
+                for nm in names:
+                    cand = f"{base_dot}.{nm}".strip(".")
+                    if cand in repo_index:
+                        targets.add(repo_index[cand])
+        else:
+            if module in repo_index:
+                targets.add(repo_index[module])
+            for nm in names:
+                cand = f"{module}.{nm}".strip(".") if module else nm
+                if cand in repo_index:
+                    targets.add(repo_index[cand])
+            if current_dir:
+                curr_dot = f"{current_dir.replace('/', '.')}.{module}".strip(".")
+                if curr_dot in repo_index:
+                    targets.add(repo_index[curr_dot])
+    elif kind in ("es_import", "require"):
+        if module.startswith("."):
+            joined = posixpath.normpath(f"{current_dir}/{module}" if current_dir else module)
+            candidates = [joined, f"{joined}/index"]
+            for ext in _JS_TS_EXTS:
+                candidates.append(f"{joined}{ext}")
+                candidates.append(f"{joined}/index{ext}")
+            for cand in candidates:
+                if cand in repo_index:
+                    targets.add(repo_index[cand])
+                    break
+        elif module in repo_index:
+            targets.add(repo_index[module])
+    elif kind == "java_import":
+        for k, v in repo_index.items():
+            if k == module or k.endswith("." + module):
+                targets.add(v)
+    elif kind == "go_import":
+        for k, v in repo_index.items():
+            if k.startswith("go_pkg:") and (module == k[7:] or module.endswith("/" + k[7:])):
+                targets.add(v)
+
+    return list(targets)
+
+
 def extract_file_dependencies(file_path: Path, rel_str: str, repo_index: Dict[str, str]) -> List[str]:
-    """Parse AST of a Python file and extract all internal repo dependencies."""
+    """Parse source file and extract all internal repo dependencies."""
     dependencies: Set[str] = set()
+    ext = file_path.suffix.lower()
+    use_treesitter = (get_parser_backend() == "treesitter") or (ext != ".py")
 
     try:
-        try:
-            content = file_path.read_text(encoding="utf-8")
-        except UnicodeDecodeError:
-            content = file_path.read_text(encoding="latin-1", errors="replace")
-
-        tree = ast.parse(content, filename=str(file_path))
-        for node in ast.walk(tree):
-            if isinstance(node, (ast.Import, ast.ImportFrom)):
-                resolved = resolve_import_target(rel_str, node, repo_index)
-                for r in resolved:
-                    if r != rel_str:  # Avoid self-loops
+        if use_treesitter:
+            parsed = get_parser("treesitter").parse_file(file_path, rel_str)
+            for imp in parsed.get("imports", []):
+                for r in _resolve_structured_import(rel_str, imp, repo_index):
+                    if r != rel_str:
                         dependencies.add(r)
+        else:
+            try:
+                content = file_path.read_text(encoding="utf-8")
+            except UnicodeDecodeError:
+                content = file_path.read_text(encoding="latin-1", errors="replace")
+
+            tree = ast.parse(content, filename=str(file_path))
+            for node in ast.walk(tree):
+                if isinstance(node, (ast.Import, ast.ImportFrom)):
+                    resolved = resolve_import_target(rel_str, node, repo_index)
+                    for r in resolved:
+                        if r != rel_str:  # Avoid self-loops
+                            dependencies.add(r)
     except Exception:
         # Syntax error or unreadable: 0 dependencies
         pass

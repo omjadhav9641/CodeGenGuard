@@ -190,6 +190,94 @@ def _collect_ast_smells_for_file(
     missing_docstrings = 0
     windows: List[Tuple[str, int, int]] = []
 
+    if not rel_str.lower().endswith(".py"):
+        try:
+            from backend.app.parsers import get_parser
+        except ImportError:
+            from app.parsers import get_parser
+
+        parsed = get_parser("treesitter").parse_file(file_path, rel_str)
+        for fn in parsed.get("functions", []):
+            start_ln = int(fn["start_line"])
+            end_ln = int(fn["end_line"])
+            fn_lines = end_ln - start_ln + 1
+            fn_name = fn["name"]
+            fn_params = int(fn.get("params", 0))
+            fn_cc = int(fn.get("complexity", 1))
+            if fn_lines > LONG_FUNCTION_THRESHOLD:
+                smells.append(
+                    {
+                        "type": "long_function",
+                        "severity": "High" if fn_lines > 100 else "Medium",
+                        "file": rel_str,
+                        "line": start_ln,
+                        "end_line": end_ln,
+                        "symbol": fn_name,
+                        "value": fn_lines,
+                        "threshold": LONG_FUNCTION_THRESHOLD,
+                        "reason": f"Function '{fn_name}' spans {fn_lines} lines (threshold: {LONG_FUNCTION_THRESHOLD}).",
+                    }
+                )
+            if fn_params > TOO_MANY_PARAMS_THRESHOLD:
+                smells.append(
+                    {
+                        "type": "too_many_parameters",
+                        "severity": "High" if fn_params > 8 else "Medium",
+                        "file": rel_str,
+                        "line": start_ln,
+                        "end_line": end_ln,
+                        "symbol": fn_name,
+                        "value": fn_params,
+                        "threshold": TOO_MANY_PARAMS_THRESHOLD,
+                        "reason": f"Function '{fn_name}' accepts {fn_params} parameters (threshold: {TOO_MANY_PARAMS_THRESHOLD}).",
+                    }
+                )
+            if fn_cc > HIGH_COMPLEXITY_THRESHOLD:
+                smells.append(
+                    {
+                        "type": "complex_function",
+                        "severity": "High" if fn_cc > 20 else "Medium",
+                        "file": rel_str,
+                        "line": start_ln,
+                        "end_line": end_ln,
+                        "symbol": fn_name,
+                        "value": fn_cc,
+                        "threshold": HIGH_COMPLEXITY_THRESHOLD,
+                        "reason": f"Function '{fn_name}' has cyclomatic complexity {fn_cc} (threshold: {HIGH_COMPLEXITY_THRESHOLD}).",
+                    }
+                )
+        for cls in parsed.get("classes", []):
+            c_start = int(cls["start_line"])
+            c_end = int(cls["end_line"])
+            c_lines = c_end - c_start + 1
+            if c_lines > LARGE_CLASS_LINES_THRESHOLD:
+                smells.append(
+                    {
+                        "type": "large_class",
+                        "severity": "High" if c_lines > 500 else "Medium",
+                        "file": rel_str,
+                        "line": c_start,
+                        "end_line": c_end,
+                        "symbol": cls["name"],
+                        "value": c_lines,
+                        "threshold": LARGE_CLASS_LINES_THRESHOLD,
+                        "reason": f"Class '{cls['name']}' is overly large ({c_lines} lines).",
+                    }
+                )
+        windows = _extract_normalized_windows(content)
+        return {
+            "file": rel_str,
+            "loc": loc,
+            "cc_max": cc_max,
+            "documentable_items": 0,
+            "missing_docstrings": 0,
+            "missing_docstring_ratio": 0.0,
+            "smells": smells,
+            "windows": windows,
+            "parse_failed": bool(parsed.get("parse_failed")),
+            "parse_error": parsed.get("error"),
+        }
+
     try:
         tree = ast.parse(content, filename=str(file_path))
     except Exception as exc:

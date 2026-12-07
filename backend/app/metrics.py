@@ -1,96 +1,38 @@
-import ast
 import json
 from pathlib import Path
 from typing import Dict, List, Any, Optional
 
-import radon.complexity as cc
-from radon.visitors import Function
+try:
+    from backend.app.config import get_parser_backend
+    from backend.app.parsers import get_parser
+except ImportError:
+    from app.config import get_parser_backend
+    from app.parsers import get_parser
 
 
 def analyze_file_metrics(file_path: Path, rel_path: str) -> Dict[str, Any]:
     """
-    Compute code metrics for a single Python file:
-    - LOC (total lines)
-    - number of functions (including async and methods)
-    - number of classes
-    - cyclomatic complexity via radon (avg and max)
-    - number of imports (total imported items)
-    - parse_failed flag and error description if syntax/decode error occurs.
+    Compute code metrics for a source file using the configured parser backend
+    (ast+radon for PARSER=ast, Tree-sitter for PARSER=treesitter or non-Python files).
     """
-    result: Dict[str, Any] = {
-        "file": rel_path.replace("\\", "/"),
-        "loc": 0,
-        "num_functions": 0,
-        "num_classes": 0,
-        "num_imports": 0,
-        "cc_avg": 0.0,
-        "cc_max": 0,
-        "parse_failed": False,
-        "error": None,
+    ext = file_path.suffix.lower()
+    active_backend = get_parser_backend()
+    parser = get_parser(
+        backend="treesitter" if (active_backend == "treesitter" or ext != ".py") else "ast"
+    )
+    parsed = parser.parse_file(file_path, rel_path)
+    return {
+        "file": parsed["file"],
+        "language": parsed.get("language", "python"),
+        "loc": parsed["loc"],
+        "num_functions": parsed["num_functions"],
+        "num_classes": parsed["num_classes"],
+        "num_imports": parsed["num_imports"],
+        "cc_avg": parsed["cc_avg"],
+        "cc_max": parsed["cc_max"],
+        "parse_failed": parsed["parse_failed"],
+        "error": parsed["error"],
     }
-
-    try:
-        # Try UTF-8 first, fallback to latin-1
-        try:
-            content = file_path.read_text(encoding="utf-8")
-        except UnicodeDecodeError:
-            content = file_path.read_text(encoding="latin-1", errors="replace")
-
-        lines = content.splitlines()
-        loc = len(lines)
-        result["loc"] = loc
-
-        if loc == 0:
-            return result
-
-        # AST parsing for structure & imports
-        tree = ast.parse(content, filename=str(file_path))
-
-        num_funcs = 0
-        num_classes = 0
-        num_imports = 0
-
-        for node in ast.walk(tree):
-            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                num_funcs += 1
-            elif isinstance(node, ast.ClassDef):
-                num_classes += 1
-            elif isinstance(node, (ast.Import, ast.ImportFrom)):
-                # Count total names imported
-                num_imports += len(node.names)
-
-        result["num_functions"] = num_funcs
-        result["num_classes"] = num_classes
-        result["num_imports"] = num_imports
-
-        # Radon cyclomatic complexity
-        try:
-            visitor = cc.ComplexityVisitor.from_code(content)
-            func_blocks = [b for b in visitor.blocks if isinstance(b, Function)]
-
-            if func_blocks:
-                complexities = [b.complexity for b in func_blocks]
-                result["cc_avg"] = round(sum(complexities) / len(complexities), 2)
-                result["cc_max"] = max(complexities)
-            elif visitor.classes:
-                complexities = [c.real_complexity for c in visitor.classes]
-                result["cc_avg"] = round(sum(complexities) / len(complexities), 2)
-                result["cc_max"] = max(complexities)
-            else:
-                # Top level code without functions/classes
-                top_cc = max(visitor.complexity, 1) if loc > 0 else 0
-                result["cc_avg"] = float(top_cc)
-                result["cc_max"] = top_cc
-        except Exception:
-            # Fallback if radon visitor encountered an issue
-            result["cc_avg"] = 1.0 if loc > 0 else 0.0
-            result["cc_max"] = 1 if loc > 0 else 0
-
-    except Exception as e:
-        result["parse_failed"] = True
-        result["error"] = f"{type(e).__name__}: {str(e)}"
-
-    return result
 
 
 def compute_repo_metrics(
