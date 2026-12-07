@@ -1,6 +1,6 @@
-# CodeGenGuard: Local Codebase Risk, Quality, ML & RAG Engine
+# CodeGenGuard: Multi-Language Codebase Risk, Quality, ML & RAG Engine
 
-**CodeGenGuard** is a local-first static analysis and change-impact platform for Python repositories. It combines AST syntax parsing, Radon cyclomatic complexity, Git churn/bug-fix analytics, NetworkX dependency graphs, rule-based code quality detection, temporal ML risk estimation, and an evidence-grounded RAG assistant.
+**CodeGenGuard** is a static codebase risk-analysis and change-impact platform supporting **Python, JavaScript, TypeScript, Java, and Go**. It combines **Tree-sitter** multi-language parsing (with Python `ast` + `radon` fallback), Git churn/bug-fix analytics, **Neo4j** dependency graphs & Cypher impact traversals (with NetworkX fallback), rule-based code quality detection, temporal ML risk estimation, and an evidence-grounded **PostgreSQL + pgvector** RAG assistant (with JSON + FAISS fallback).
 
 ---
 
@@ -12,23 +12,28 @@ flowchart TD
     API --> Ingest["1. Repo Ingestion (ingest.py)\nGit clone / local path"]
     Ingest --> Metrics["2. AST & Radon Metrics (metrics.py)"]
     Ingest --> GitStats["3. Git History Analytics (gitstats.py)"]
-    Metrics --> Graph["4. Dependency Graph & Impact\n(graph.py, impact.py - NetworkX)"]
+    Metrics --> Graph["4. Dependency Graph & Impact\n(graph.py, neo4j_store.py - Neo4j / NetworkX)"]
     Metrics --> Quality["5. Code Quality & Tech Debt\n(quality.py)"]
     Graph --> Quality
     Metrics --> Risk["6. Heuristic Risk Model (risk.py)"]
     GitStats --> Risk
     Graph --> Risk
     Risk --> ML["7. ML Risk Predictor (ml/)\nLR / RF / XGBoost + joblib"]
-    Risk --> RAG["8. Hybrid RAG Assistant (rag/)\nStructured JSON/Graph + FAISS (all-MiniLM-L6-v2)"]
+    Risk --> RAG["8. Hybrid RAG Assistant (rag/)\nStructured Store/Graph + pgvector / FAISS (all-MiniLM-L6-v2)"]
     Quality --> RAG
     RAG --> LLM["Configurable LLM Provider\n(Gemini / Groq / OpenAI via .env)"]
-    API --> Store["Local JSON, joblib & FAISS Storage (data/)"]
+    API --> Store["PostgreSQL + pgvector & Neo4j (Docker)\nwith JSON/NetworkX/FAISS fallbacks"]
 ```
 
-### Hard Constraints Followed
-- **No Neo4j, PostgreSQL, pgvector, or Docker:** Everything is persisted locally in `data/<repo_id>/` (`.json`, `.joblib`, and FAISS index files).
-- **Read-Only Static Analysis:** Analyzed repositories are parsed via Python `ast` and `radon` and are **never executed**.
-- **Configurable LLM Provider:** Controlled via `.env` (`LLM_PROVIDER`, `LLM_API_KEY`, `LLM_MODEL`); no keys are hardcoded.
+### Architecture Highlights
+- **Hybrid Storage & Selectable Fallbacks:** Controlled via `.env` flags:
+  - `RESULT_STORE=postgres|json` (`PostgresResultStore` / `JsonResultStore`)
+  - `GRAPH_STORE=neo4j|networkx` (`Neo4jGraphStore` / `NetworkxGraphStore`)
+  - `VECTOR_STORE=pgvector|faiss` (`PgvectorVectorStore` HNSW / `FaissVectorStore`)
+  - `PARSER=treesitter|ast` (`TreeSitterParser` multi-language / `PythonAstParser`)
+- **Lightweight Docker Databases:** `docker-compose.yml` runs only `pgvector/pgvector:pg16` (512 MB limit) and `neo4j:5-community` (896 MB limit); FastAPI and Next.js run natively for low laptop overhead.
+- **Read-Only Static Analysis:** Analyzed repositories are parsed statically and **never executed**.
+- **Configurable LLM Provider:** Controlled via `.env` (`LLM_PROVIDER`, `LLM_API_KEY`, `LLM_MODEL`); no keys are hardcoded or committed.
 
 ---
 
@@ -38,17 +43,21 @@ flowchart TD
 CodeGen/
 ├── backend/
 │   ├── app/
-│   │   ├── ingest.py         # Git clone (with Windows schannel/OpenSSL TLS handling) & file discovery
-│   │   ├── metrics.py        # AST & Radon complexity metrics
+│   │   ├── ingest.py         # Git clone & multi-language file discovery
+│   │   ├── metrics.py        # Parser-backed metrics orchestration
+│   │   ├── parsers/          # CodeParser interface: TreeSitterParser (Py/JS/TS/Java/Go) & PythonAstParser
+│   │   ├── storage/          # ResultStore, GraphStore, VectorStore (Postgres/pgvector, Neo4j, JSON/NX/FAISS)
 │   │   ├── gitstats.py       # Git log commit/churn/bug-fix analytics
-│   │   ├── graph.py          # NetworkX import graph, PageRank, circular dependencies
+│   │   ├── graph.py          # Multi-language import graph, PageRank, circular dependencies
 │   │   ├── impact.py         # Multi-hop ancestor blast-radius traversal
 │   │   ├── risk.py           # Normalized heuristic risk score & explanations
 │   │   ├── quality.py        # Code smells & rule-based technical debt indicator
 │   │   ├── ml/               # Temporal snapshot dataset builder, model benchmark & joblib predictor
-│   │   ├── rag/              # Secret redaction, AST/docs chunking, FAISS store, classifier & LLM client
-│   │   └── main.py           # FastAPI application
-│   └── tests/                # Pytest test suite
+│   │   ├── rag/              # Secret redaction, AST/docs chunking, pgvector/FAISS retrieval & LLM client
+│   │   └── main.py           # FastAPI application + /health/databases endpoint
+│   └── tests/                # Pytest test suite (storage, Docker, Neo4j, pgvector, Tree-sitter, ML, RAG)
+├── docker-compose.yml        # PostgreSQL+pgvector & Neo4j database containers
+├── docker/postgres/init.sql  # Enables pgvector extension on first start
 ├── frontend/                 # Next.js (TypeScript, Tailwind CSS, Cytoscape.js, Recharts)
 ├── scripts/
 │   ├── evaluate_impact.py    # Co-change precision, recall & top-K hit rate evaluation
@@ -66,21 +75,27 @@ CodeGen/
 
 ## Setup & Run Commands
 
-### 1. Backend Setup
+### 1. Database Containers (Docker) & Backend Setup
 ```bash
+cp .env.example .env   # Set local PostgreSQL/Neo4j passwords and optional LLM_API_KEY
+docker compose up -d --wait
 pip install -r requirements.txt
-cp .env.example .env   # Optional: set LLM_PROVIDER, LLM_API_KEY, LLM_MODEL for RAG prose synthesis
 ```
 
-Run the backend unit tests:
+Optionally migrate existing `data/` JSON artifacts into PostgreSQL & Neo4j:
+```bash
+python -m backend.app.storage.migrate
+```
+
+Run the backend test suite:
 ```bash
 python -m pytest backend/tests/ -v
 ```
 
-Start the FastAPI server (use `--port 8001` if port `8000` is occupied):
+Start the FastAPI server (port `8001` avoids Windows port `8000` conflicts):
 ```bash
 cd backend
-uvicorn app.main:app --reload --port 8001
+uvicorn app.main:app --host 0.0.0.0 --port 8001
 ```
 
 ### 2. Frontend Setup
@@ -111,6 +126,7 @@ python scripts/evaluate_performance.py --repos bottlepy_bottle pallets_flask Pyt
 | Method | Endpoint | Description |
 |---|---|---|
 | `GET` | `/health` | Server health check |
+| `GET` | `/health/databases` | Active backends plus live PostgreSQL+pgvector and Neo4j status |
 | `POST` | `/analyze` | Queue repository ingestion & analysis (`{"repo": "<url or path>"}`) |
 | `GET` | `/repos` | List analyzed repositories and status |
 | `GET` | `/repos/{id}/status` | Poll background job status |
@@ -138,7 +154,7 @@ At historical snapshot dates $T$, features (`loc`, `cc_avg`, `cc_max`, `churn`, 
 
 ## Documented Limitations
 
-1. **Python Only:** Ingestion, AST chunking, code smells, and import graph resolution support Python (`.py`) files only.
+1. **Supported Languages (`PARSER=treesitter`):** Tree-sitter parsing supports Python, JavaScript/JSX, TypeScript/TSX, Java, and Go; `PARSER=ast` restricts analysis to Python files only. Missing-docstring quality ratios are currently evaluated on Python AST docstrings.
 2. **Static Analysis Only:** Analyzed repositories are never executed; dynamic imports (e.g., `importlib.import_module(...)`, `__import__(...)`) and runtime dependency injection are not resolved.
 3. **Noisy Bug-Fix Labels:** Labeling future 90-day bug fixes via commit-message keywords (`fix`, `bug`, `patch`, `error`, `issue`) misses silent bug fixes without keywords and can mislabel documentation/test tweaks or refactors containing those words.
 4. **Heuristic vs. ML Trade-Offs:** The heuristic score normalizes metrics within each repository, whereas ML models trained on raw LOC/churn/age can experience distribution shift across repositories of different ages and sizes (`results.json` shows Graph+Git features help unseen-repo ROC-AUC, while the heuristic baseline remains competitive). ML probabilities are statistical estimates, not guarantees.

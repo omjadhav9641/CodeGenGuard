@@ -202,22 +202,22 @@ function RepoOverviewContent() {
               icon={<Code2 className="w-4 h-4" />}
             />
             <StatCard
-              label="Python Files"
+              label="Source Files"
               value={overview.file_count}
               subtext={`Avg CC ${overview.avg_cc} · Max CC ${overview.max_cc}`}
-              tooltip="Total analyzed .py source files excluding virtualenvs, caches, and >1MB test fixtures."
+              tooltip="Total analyzed source files excluding virtualenvs, node_modules, caches, and >1MB test fixtures."
               icon={<FileCode className="w-4 h-4" />}
             />
             <StatCard
               label="Total LOC"
               value={overview.total_loc.toLocaleString()}
-              subtext="Lines of Python code"
+              subtext={`Lines of ${overview.language} code`}
             />
             <StatCard
               label="Contributors"
               value={peakContributors}
               subtext="Max distinct authors on a file"
-              tooltip="Peak distinct Git commit authors recorded for any tracked Python file in repository history."
+              tooltip="Peak distinct Git commit authors recorded for any tracked source file in repository history."
               icon={<Users className="w-4 h-4" />}
             />
             <StatCard

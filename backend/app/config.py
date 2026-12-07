@@ -7,10 +7,17 @@ DATA_DIR = PROJECT_ROOT / "data"
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 
 
-def load_project_env() -> None:
+_ENV_LOADED = False
+
+
+def load_project_env(force: bool = False) -> None:
+    global _ENV_LOADED
+    if _ENV_LOADED and not force:
+        return
     env_file = PROJECT_ROOT / ".env"
     if env_file.is_file():
         load_dotenv(env_file, override=False)
+    _ENV_LOADED = True
 
 
 def get_result_store_backend() -> str:

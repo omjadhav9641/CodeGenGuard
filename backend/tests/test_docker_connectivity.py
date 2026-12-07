@@ -38,4 +38,4 @@ def test_databases_health_endpoint():
     payload = resp.json()
     assert payload["postgres"]["ok"] is True
     assert payload["neo4j"]["ok"] is True
-    assert payload["active_backends"]["result_store"] == "json"
+    assert payload["active_backends"]["result_store"] in ("json", "postgres")

@@ -415,6 +415,30 @@ export async function getMlExperiments(): Promise<MlExperimentsResponse> {
   return apiFetch<MlExperimentsResponse>("/ml/experiments");
 }
 
+export interface DatabaseHealthResponse {
+  active_backends: {
+    result_store: string;
+    graph_store: string;
+    vector_store: string;
+    parser: string;
+  };
+  postgres: {
+    ok: boolean;
+    postgres_version?: string;
+    pgvector_version?: string;
+    error?: string;
+  };
+  neo4j: {
+    ok: boolean;
+    uri?: string;
+    error?: string;
+  };
+}
+
+export async function getDatabaseHealth(): Promise<DatabaseHealthResponse> {
+  return apiFetch<DatabaseHealthResponse>("/health/databases");
+}
+
 export async function askRepoAssistant(id: string, question: string): Promise<AskRepoResponse> {
   return apiFetch<AskRepoResponse>(`/repos/${encodeURIComponent(id)}/ask`, {
     method: "POST",

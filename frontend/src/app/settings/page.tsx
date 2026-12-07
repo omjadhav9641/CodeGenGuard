@@ -1,9 +1,15 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Bot, CheckCircle2, RefreshCw, Server, XCircle } from "lucide-react";
+import { Bot, CheckCircle2, Database, RefreshCw, Server, XCircle } from "lucide-react";
 import ThemeToggle from "@/components/ThemeToggle";
-import { checkHealth, getApiBaseUrl, setApiBaseUrl } from "@/lib/api";
+import {
+  checkHealth,
+  DatabaseHealthResponse,
+  getApiBaseUrl,
+  getDatabaseHealth,
+  setApiBaseUrl,
+} from "@/lib/api";
 import {
   Badge,
   Button,
@@ -26,6 +32,13 @@ export default function SettingsPage() {
     version?: string;
     error?: string;
   } | null>(null);
+  const [dbHealth, setDbHealth] = useState<DatabaseHealthResponse | null>(null);
+
+  const fetchDbStatus = () => {
+    getDatabaseHealth()
+      .then((res) => setDbHealth(res))
+      .catch(() => setDbHealth(null));
+  };
 
   const testConnection = async (targetUrl?: string) => {
     const url = (targetUrl || apiInput).trim().replace(/\/+$/, "");
@@ -37,10 +50,12 @@ export default function SettingsPage() {
     try {
       const res = await checkHealth();
       setHealth({ online: true, service: res.service, version: res.version });
+      fetchDbStatus();
       toast({ type: "success", title: "Backend reachable", description: `${res.service} v${res.version}` });
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Unable to reach backend";
       setHealth({ online: false, error: msg });
+      setDbHealth(null);
       toast({ type: "error", title: "Backend unreachable", description: url });
     } finally {
       setChecking(false);
@@ -51,7 +66,14 @@ export default function SettingsPage() {
     let cancelled = false;
     checkHealth()
       .then((res) => {
-        if (!cancelled) setHealth({ online: true, service: res.service, version: res.version });
+        if (!cancelled) {
+          setHealth({ online: true, service: res.service, version: res.version });
+          getDatabaseHealth()
+            .then((db) => {
+              if (!cancelled) setDbHealth(db);
+            })
+            .catch(() => {});
+        }
       })
       .catch((err: unknown) => {
         if (!cancelled) {
@@ -155,6 +177,81 @@ export default function SettingsPage() {
             <div className="text-xs font-mono text-[var(--risk-high)] bg-[var(--risk-high-bg)] border border-[var(--risk-high-border)] px-3 py-2 rounded-lg">
               {health.error}
             </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Architecture & Storage Backends Card */}
+      <Card>
+        <CardHeader>
+          <div>
+            <CardTitle className="flex items-center gap-2">
+              <Database className="w-4 h-4 text-[var(--accent)]" /> Architecture &amp; Storage Backends
+            </CardTitle>
+            <CardDescription>
+              Active storage, graph, vector, and parser engines configured on the backend via <code className="font-mono">.env</code>.
+            </CardDescription>
+          </div>
+          {dbHealth && (
+            <Badge variant={dbHealth.postgres.ok && dbHealth.neo4j.ok ? "low" : "medium"}>
+              {dbHealth.postgres.ok && dbHealth.neo4j.ok ? "Databases Healthy" : "Fallback / Partial"}
+            </Badge>
+          )}
+        </CardHeader>
+        <CardContent className="space-y-3 text-xs">
+          {dbHealth ? (
+            <>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                {[
+                  { label: "ResultStore", value: dbHealth.active_backends.result_store },
+                  { label: "GraphStore", value: dbHealth.active_backends.graph_store },
+                  { label: "VectorStore", value: dbHealth.active_backends.vector_store },
+                  { label: "Parser", value: dbHealth.active_backends.parser },
+                ].map((item) => (
+                  <div
+                    key={item.label}
+                    className="rounded-lg border border-border bg-muted/40 px-3 py-2"
+                  >
+                    <div className="text-[11px] text-muted-foreground">{item.label}</div>
+                    <div className="font-mono font-semibold text-foreground mt-0.5">
+                      {item.value}
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div className="rounded-lg border border-border bg-card px-3 py-2">
+                  <div className="flex items-center justify-between">
+                    <span className="font-medium text-foreground">PostgreSQL + pgvector</span>
+                    <Badge variant={dbHealth.postgres.ok ? "low" : "high"}>
+                      {dbHealth.postgres.ok ? `v${dbHealth.postgres.pgvector_version || "ok"}` : "Offline"}
+                    </Badge>
+                  </div>
+                  <p className="text-[11px] font-mono text-muted-foreground mt-1 truncate">
+                    {dbHealth.postgres.ok
+                      ? dbHealth.postgres.postgres_version
+                      : dbHealth.postgres.error || "Not reachable"}
+                  </p>
+                </div>
+                <div className="rounded-lg border border-border bg-card px-3 py-2">
+                  <div className="flex items-center justify-between">
+                    <span className="font-medium text-foreground">Neo4j Graph DB</span>
+                    <Badge variant={dbHealth.neo4j.ok ? "low" : "high"}>
+                      {dbHealth.neo4j.ok ? "Connected" : "Offline"}
+                    </Badge>
+                  </div>
+                  <p className="text-[11px] font-mono text-muted-foreground mt-1 truncate">
+                    {dbHealth.neo4j.ok
+                      ? dbHealth.neo4j.uri
+                      : dbHealth.neo4j.error || "Not reachable"}
+                  </p>
+                </div>
+              </div>
+            </>
+          ) : (
+            <p className="text-muted-foreground">
+              Connect to the backend server above to inspect active database and parser backends.
+            </p>
           )}
         </CardContent>
       </Card>
