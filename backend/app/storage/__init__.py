@@ -12,6 +12,7 @@ try:
     from backend.app.storage.interfaces import GraphStore, ResultStore, VectorStore
     from backend.app.storage.json_store import JsonResultStore
     from backend.app.storage.networkx_store import NetworkxGraphStore
+    from backend.app.storage.pgvector_store import PgvectorVectorStore
     from backend.app.storage.postgres_store import PostgresResultStore
 except ImportError:
     from app.config import (
@@ -24,6 +25,7 @@ except ImportError:
     from app.storage.interfaces import GraphStore, ResultStore, VectorStore
     from app.storage.json_store import JsonResultStore
     from app.storage.networkx_store import NetworkxGraphStore
+    from app.storage.pgvector_store import PgvectorVectorStore
     from app.storage.postgres_store import PostgresResultStore
 
 
@@ -54,8 +56,10 @@ def get_vector_store(data_dir: Optional[Path] = None, backend: Optional[str] = N
     selected = (backend or get_vector_store_backend()).strip().lower()
     if selected == "faiss":
         return FaissVectorStore(target_dir)
+    if selected == "pgvector":
+        return PgvectorVectorStore()
     raise ValueError(
-        f"Unsupported VECTOR_STORE='{selected}'. Valid options in Phase 1: faiss (pgvector arrives in Phase 4)."
+        f"Unsupported VECTOR_STORE='{selected}'. Valid options: faiss, pgvector."
     )
 
 
@@ -67,6 +71,7 @@ __all__ = [
     "PostgresResultStore",
     "NetworkxGraphStore",
     "FaissVectorStore",
+    "PgvectorVectorStore",
     "get_result_store",
     "get_graph_store",
     "get_vector_store",

@@ -9,13 +9,18 @@ import faiss
 import numpy as np
 
 try:
-    import backend.app.rag.vectorstore as vs_mod
-    from backend.app.rag.vectorstore import EMBEDDING_MODEL_NAME
     from backend.app.storage.interfaces import VectorStore
 except ImportError:
-    import app.rag.vectorstore as vs_mod
-    from app.rag.vectorstore import EMBEDDING_MODEL_NAME
     from app.storage.interfaces import VectorStore
+
+
+def _get_vectorstore_mod():
+    try:
+        import backend.app.rag.vectorstore as vs_mod
+        return vs_mod
+    except ImportError:
+        import app.rag.vectorstore as vs_mod
+        return vs_mod
 
 
 class FaissVectorStore(VectorStore):
@@ -36,6 +41,7 @@ class FaissVectorStore(VectorStore):
         if not chunks:
             raise RuntimeError(f"No indexable chunks provided for repository '{repo_id}'.")
 
+        vs_mod = _get_vectorstore_mod()
         embedder = vs_mod.get_embedder()
         texts = [c["text"] for c in chunks]
         embeddings = embedder.encode(
@@ -57,7 +63,7 @@ class FaissVectorStore(VectorStore):
 
         manifest = {
             "repo_id": repo_id,
-            "embedding_model": EMBEDDING_MODEL_NAME,
+            "embedding_model": vs_mod.EMBEDDING_MODEL_NAME,
             "dimension": int(dim),
             "num_chunks": len(chunks),
             "chunk_type_counts": dict(Counter(c["type"] for c in chunks)),
@@ -83,6 +89,7 @@ class FaissVectorStore(VectorStore):
         if not chunks or index.ntotal == 0:
             return []
 
+        vs_mod = _get_vectorstore_mod()
         embedder = vs_mod.get_embedder()
         q_emb = embedder.encode([query], show_progress_bar=False, normalize_embeddings=True)
         q_arr = np.asarray(q_emb, dtype=np.float32)

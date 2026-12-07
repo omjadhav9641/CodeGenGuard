@@ -202,8 +202,14 @@ def build_repo_knowledge_chunks(
       - Graph dependency facts (who imports whom)
       - Change-impact summaries for core files
     """
+    try:
+        from backend.app.storage import get_graph_store, get_result_store
+    except ImportError:
+        from app.storage import get_graph_store, get_result_store
+
     chunks: List[Dict[str, Any]] = []
-    repo_data_dir = data_dir / repo_id
+    result_store = get_result_store(data_dir)
+    graph_store = get_graph_store(data_dir)
 
     # 1. Code chunks & docs chunks from repository files
     if repo_path and repo_path.is_dir():
@@ -222,54 +228,46 @@ def build_repo_knowledge_chunks(
         chunks.extend(chunk_docs_in_repo(repo_path))
 
     # 2. Metrics + risk summary chunks
-    risk_file = repo_data_dir / "risk.json"
-    quality_file = repo_data_dir / "quality.json"
     quality_by_file: Dict[str, Dict[str, Any]] = {}
-    if quality_file.is_file():
-        try:
-            q_data = json.loads(quality_file.read_text(encoding="utf-8"))
-            quality_by_file = {f["file"]: f for f in q_data.get("files", [])}
-        except Exception:
-            pass
+    q_data = result_store.get_quality_report(repo_id)
+    if q_data:
+        quality_by_file = {f["file"]: f for f in q_data.get("files", [])}
 
-    if risk_file.is_file():
-        try:
-            risk_records = json.loads(risk_file.read_text(encoding="utf-8"))
-            for r in risk_records:
-                f_str = r["file"]
-                q_info = quality_by_file.get(f_str)
-                q_line = (
-                    f" Tech debt score={q_info['tech_debt_score']} ({q_info['tech_debt_level']}), smells={q_info['smell_count']}."
-                    if q_info
-                    else ""
-                )
-                summary_text = (
-                    f"File metrics & risk for {f_str}: "
-                    f"LOC={r.get('loc')}, functions={r.get('num_functions')}, classes={r.get('num_classes')}, "
-                    f"cc_max={r.get('cc_max')}, cc_avg={r.get('cc_avg')}, "
-                    f"commits={r.get('commit_count')}, churn={r.get('churn')}, "
-                    f"bug_fix_commits={r.get('bug_fix_commits')}, contributors={r.get('contributor_count')}, "
-                    f"in_degree={r.get('in_degree')}, out_degree={r.get('out_degree')}, pagerank={r.get('pagerank')}. "
-                    f"Heuristic risk_score={r.get('risk_score')} ({r.get('risk_category')}): {r.get('explanation')}{q_line}"
-                )
-                chunks.append(
-                    {
-                        "file": f_str,
-                        "lines": "1-1",
-                        "type": "metrics_risk",
-                        "symbol": None,
-                        "text": summary_text,
-                    }
-                )
-        except Exception:
-            pass
+    risk_records = result_store.get_risk_results(repo_id)
+    if risk_records:
+        for r in risk_records:
+            f_str = r["file"]
+            q_info = quality_by_file.get(f_str)
+            q_line = (
+                f" Tech debt score={q_info['tech_debt_score']} ({q_info['tech_debt_level']}), smells={q_info['smell_count']}."
+                if q_info
+                else ""
+            )
+            summary_text = (
+                f"File metrics & risk for {f_str}: "
+                f"LOC={r.get('loc')}, functions={r.get('num_functions')}, classes={r.get('num_classes')}, "
+                f"cc_max={r.get('cc_max')}, cc_avg={r.get('cc_avg')}, "
+                f"commits={r.get('commit_count')}, churn={r.get('churn')}, "
+                f"bug_fix_commits={r.get('bug_fix_commits')}, contributors={r.get('contributor_count')}, "
+                f"in_degree={r.get('in_degree')}, out_degree={r.get('out_degree')}, pagerank={r.get('pagerank')}. "
+                f"Heuristic risk_score={r.get('risk_score')} ({r.get('risk_category')}): {r.get('explanation')}{q_line}"
+            )
+            chunks.append(
+                {
+                    "file": f_str,
+                    "lines": "1-1",
+                    "type": "metrics_risk",
+                    "symbol": None,
+                    "text": summary_text,
+                }
+            )
 
     # 3. Graph facts + impact results
-    graph_file = repo_data_dir / "graph.json"
-    if graph_file.is_file():
+    raw_graph = graph_store.get_graph(repo_id)
+    if raw_graph:
         try:
-            raw_graph = json.loads(graph_file.read_text(encoding="utf-8"))
-            G = nx.node_link_graph(raw_graph)
+            edges_key = "edges" if "edges" in raw_graph else "links"
+            G = nx.node_link_graph(raw_graph, edges=edges_key)
             cycles = raw_graph.get("circular_dependencies") or []
 
             for node in sorted(G.nodes()):
