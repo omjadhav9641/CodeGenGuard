@@ -10,6 +10,7 @@ try:
         ReviewDecision,
         ValidationReport,
     )
+    from backend.app.codegen.proposer import generate_change_proposal
     from backend.app.codegen.router import probe_codegen_status, router
     from backend.app.codegen.store import CodegenStore
 except ImportError:
@@ -24,6 +25,7 @@ except ImportError:
         ReviewDecision,
         ValidationReport,
     )
+    from app.codegen.proposer import generate_change_proposal
     from app.codegen.router import probe_codegen_status, router
     from app.codegen.store import CodegenStore
 
@@ -37,6 +39,7 @@ __all__ = [
     "RetrievedContext",
     "ReviewDecision",
     "ValidationReport",
+    "generate_change_proposal",
     "probe_codegen_status",
     "retrieve_codegen_context",
     "router",

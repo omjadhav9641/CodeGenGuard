@@ -6,22 +6,28 @@ from typing import Any, Dict, List
 from fastapi import APIRouter, HTTPException, status
 
 try:
+    from backend.app import config as app_config
     from backend.app.codegen.context import retrieve_codegen_context
     from backend.app.codegen.models import (
         ChangeRequest,
         CodegenStatusResponse,
+        Proposal,
         RetrievedContext,
     )
-    from backend.app.config import DATA_DIR, get_codegen_config
+    from backend.app.codegen.proposer import generate_change_proposal
+    from backend.app.config import get_codegen_config
     from backend.app.storage import get_result_store
 except ImportError:
+    from app import config as app_config
     from app.codegen.context import retrieve_codegen_context
     from app.codegen.models import (
         ChangeRequest,
         CodegenStatusResponse,
+        Proposal,
         RetrievedContext,
     )
-    from app.config import DATA_DIR, get_codegen_config
+    from app.codegen.proposer import generate_change_proposal
+    from app.config import get_codegen_config
     from app.storage import get_result_store
 
 router = APIRouter(tags=["codegen"])
@@ -189,7 +195,8 @@ def get_repo_codegen_context(id: str, payload: ChangeRequest):
             detail="Change request cannot be empty.",
         )
 
-    st = get_result_store(DATA_DIR).get_status(id)
+    data_dir = app_config.DATA_DIR
+    st = get_result_store(data_dir).get_status(id)
     if st and st.get("status") in ("pending", "running"):
         raise HTTPException(
             status_code=status.HTTP_202_ACCEPTED,
@@ -199,7 +206,7 @@ def get_repo_codegen_context(id: str, payload: ChangeRequest):
     try:
         return retrieve_codegen_context(
             repo_id=id,
-            data_dir=DATA_DIR,
+            data_dir=data_dir,
             change_request=payload,
         )
     except FileNotFoundError as exc:
@@ -211,4 +218,45 @@ def get_repo_codegen_context(id: str, payload: ChangeRequest):
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Failed to retrieve codegen context: {exc}",
+        )
+
+
+@router.post("/repos/{id}/codegen/propose", response_model=Proposal)
+def propose_repo_codegen_change(id: str, payload: ChangeRequest):
+    """Generate a unified diff proposal from repository context and sanity-check it."""
+    req_text = payload.request.strip()
+    if not req_text:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Change request cannot be empty.",
+        )
+
+    data_dir = app_config.DATA_DIR
+    st = get_result_store(data_dir).get_status(id)
+    if st and st.get("status") in ("pending", "running"):
+        raise HTTPException(
+            status_code=status.HTTP_202_ACCEPTED,
+            detail=f"Analysis for '{id}' is still {st.get('status')}.",
+        )
+
+    try:
+        return generate_change_proposal(
+            repo_id=id,
+            data_dir=data_dir,
+            change_request=payload,
+        )
+    except FileNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(exc),
+        )
+    except RuntimeError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(exc),
+        )
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to generate codegen proposal: {exc}",
         )

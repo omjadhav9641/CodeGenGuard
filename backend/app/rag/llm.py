@@ -44,10 +44,16 @@ def get_llm_config() -> dict:
     }
 
 
-def call_configured_llm(question: str, evidence_prompt: str) -> Optional[str]:
+def call_llm_with_system(
+    system_prompt: str,
+    user_message: str,
+    max_tokens: int = 900,
+    temperature: float = 0.1,
+    timeout_sec: float = 45.0,
+) -> Optional[str]:
     """
-    Call the configured LLM provider (gemini, groq, or openai) using env vars.
-    Returns None if LLM_API_KEY is not configured.
+    Call the configured LLM provider (gemini, groq, or openai) with a custom
+    system prompt and user message. Returns None if LLM_API_KEY is not configured.
     """
     cfg = get_llm_config()
     api_key = cfg["api_key"]
@@ -58,13 +64,7 @@ def call_configured_llm(question: str, evidence_prompt: str) -> Optional[str]:
     model = cfg["model"]
     base_url = cfg["base_url"]
 
-    user_message = (
-        f"Question: {question}\n\n"
-        f"Evidence:\n{evidence_prompt}\n\n"
-        "Answer strictly from the evidence above and cite file paths and line numbers."
-    )
-
-    with httpx.Client(timeout=45.0) as client:
+    with httpx.Client(timeout=timeout_sec) as client:
         if provider == "gemini":
             endpoint = (
                 base_url
@@ -74,9 +74,9 @@ def call_configured_llm(question: str, evidence_prompt: str) -> Optional[str]:
                 endpoint,
                 params={"key": api_key},
                 json={
-                    "systemInstruction": {"parts": [{"text": STRICT_SYSTEM_PROMPT}]},
+                    "systemInstruction": {"parts": [{"text": system_prompt}]},
                     "contents": [{"role": "user", "parts": [{"text": user_message}]}],
-                    "generationConfig": {"temperature": 0.1, "maxOutputTokens": 900},
+                    "generationConfig": {"temperature": temperature, "maxOutputTokens": max_tokens},
                 },
             )
             resp.raise_for_status()
@@ -102,10 +102,10 @@ def call_configured_llm(question: str, evidence_prompt: str) -> Optional[str]:
                 },
                 json={
                     "model": model,
-                    "temperature": 0.1,
-                    "max_tokens": 900,
+                    "temperature": temperature,
+                    "max_tokens": max_tokens,
                     "messages": [
-                        {"role": "system", "content": STRICT_SYSTEM_PROMPT},
+                        {"role": "system", "content": system_prompt},
                         {"role": "user", "content": user_message},
                     ],
                 },
@@ -118,3 +118,22 @@ def call_configured_llm(question: str, evidence_prompt: str) -> Optional[str]:
             return (choices[0].get("message", {}).get("content") or "").strip() or None
 
         raise ValueError(f"Unsupported LLM_PROVIDER '{provider}'. Expected gemini, groq, or openai.")
+
+
+def call_configured_llm(question: str, evidence_prompt: str) -> Optional[str]:
+    """
+    Call the configured LLM provider (gemini, groq, or openai) using env vars.
+    Returns None if LLM_API_KEY is not configured.
+    """
+    user_message = (
+        f"Question: {question}\n\n"
+        f"Evidence:\n{evidence_prompt}\n\n"
+        "Answer strictly from the evidence above and cite file paths and line numbers."
+    )
+    return call_llm_with_system(
+        system_prompt=STRICT_SYSTEM_PROMPT,
+        user_message=user_message,
+        max_tokens=900,
+        temperature=0.1,
+        timeout_sec=45.0,
+    )
