@@ -1,161 +1,336 @@
-# CodeGenGuard: Multi-Language Codebase Risk, Quality, ML & RAG Engine
+<div align="center">
 
-**CodeGenGuard** is a static codebase risk-analysis and change-impact platform supporting **Python, JavaScript, TypeScript, Java, and Go**. It combines **Tree-sitter** multi-language parsing (with Python `ast` + `radon` fallback), Git churn/bug-fix analytics, **Neo4j** dependency graphs & Cypher impact traversals (with NetworkX fallback), rule-based code quality detection, temporal ML risk estimation, and an evidence-grounded **PostgreSQL + pgvector** RAG assistant (with JSON + FAISS fallback).
+<!-- Optional: put a logo at docs/assets/logo.png (about 120px wide) -->
+<!-- <img src="docs/assets/logo.png" width="110" alt="CodeGenGuard logo" /> -->
+
+# 🛡️ CodeGenGuard
+
+### Know what breaks **before** you merge.
+
+**AI-powered codebase risk analysis, change-impact prediction and evidence-grounded Q&A for real repositories.**
+
+<br />
+
+![Python](https://img.shields.io/badge/Python-3.11+-3776AB?style=for-the-badge&logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=for-the-badge&logo=fastapi&logoColor=white)
+![Next.js](https://img.shields.io/badge/Next.js-000000?style=for-the-badge&logo=nextdotjs&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white)
+![Neo4j](https://img.shields.io/badge/Neo4j-008CC1?style=for-the-badge&logo=neo4j&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white)
+
+[**Overview**](#-overview) ·
+[**Problem & Solution**](#-the-problem--our-solution) ·
+[**Screenshots**](#-screenshots) ·
+[**Features**](#-features) ·
+[**Architecture**](#-architecture) ·
+[**Quick Start**](#-quick-start) ·
+[**Roadmap**](#-roadmap)
+
+</div>
+
+<br />
 
 ---
 
-## Architecture
+## ✨ Overview
+
+**CodeGenGuard** analyzes any GitHub or local repository and turns raw code and Git history into **clear, explainable engineering insight**:
+
+> *Which files are risky? What will break if I change this one? Why?*
+
+It combines **Tree-sitter parsing**, **Git churn and bug-fix analytics**, a **Neo4j dependency graph**, **rule-based code-quality detection**, a **temporal ML risk model**, and a **RAG assistant (PostgreSQL + pgvector)** that answers questions using real evidence from your code, with file paths and line numbers.
+
+Supports **Python · JavaScript · TypeScript · Java · Go**.
+
+> 🎓 Final-year engineering project, B.E. Information Technology, Amrutvahini College of Engineering, Sangamner (2026–27).
+
+---
+
+## 🎯 The Problem & Our Solution
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+### 😵 The Problem
+
+Developers working on large or unfamiliar codebases struggle to:
+
+- 🔍 **Understand** how thousands of files connect
+- 💥 **Predict** what a change will break
+- 🐛 **Spot** the files most likely to cause bugs
+- 🕰️ **Use** Git history, which is hard to read in raw form
+- 🤖 **Trust** AI assistants that lack real repository context
+
+Existing tools solve one piece each (static analysis, Git stats, graphs, chat). No single tool ties them together with evidence.
+
+</td>
+<td width="50%" valign="top">
+
+### 💡 Our Solution
+
+One platform that connects the full picture:
+
+- 🧩 **Parse** code into files, classes, functions and imports
+- 🕸️ **Graph** dependencies and compute the *blast radius* of any change
+- 📈 **Score** risk from complexity, churn, dependents and bug-fix history
+- 🧪 **Learn** risk with ML, compared against a heuristic baseline
+- 💬 **Ask** questions and get **grounded answers with sources**, not guesses
+
+Everything is shown in one interactive dashboard (light and dark themes).
+
+</td>
+</tr>
+</table>
+
+---
+
+## 📸 Screenshots
+
+<div align="center">
+
+<!-- Replace these image paths with your real screenshots (see docs/screenshots/README.md) -->
+
+### 🏠 Home: analyze any repository
+<img src="docs/screenshots/home-dark.png" alt="Home page, dark theme" width="92%" />
+
+<br /><br />
+
+### 📊 Overview: complexity, history and top risky files
+<img src="docs/screenshots/overview-dark.png" alt="Repository overview, dark theme" width="92%" />
+
+<br /><br />
+
+| 🛡️ Risk Table | 🕸️ Graph & Impact |
+|:---:|:---:|
+| <img src="docs/screenshots/risk-table.png" alt="Risk table" width="100%" /> | <img src="docs/screenshots/graph-impact.png" alt="Dependency graph and impact analysis" width="100%" /> |
+| **Explainable risk per file** | **Blast radius with evidence paths** |
+
+| 🧹 Code Quality | 🧠 ML Risk |
+|:---:|:---:|
+| <img src="docs/screenshots/code-quality.png" alt="Code quality findings" width="100%" /> | <img src="docs/screenshots/ml-risk.png" alt="ML model comparison" width="100%" /> |
+| **Smells and technical-debt indicators** | **Heuristic vs ML comparison** |
+
+### 🤖 AI Assistant: answers with sources
+<img src="docs/screenshots/ai-assistant.png" alt="AI assistant with cited sources" width="92%" />
+
+### 🌗 Light & Dark themes
+
+<table>
+<tr>
+<td align="center"><b>☀️ Light</b><br /><img src="docs/screenshots/home-light.png" alt="Light theme" width="100%" /></td>
+<td align="center"><b>🌙 Dark</b><br /><img src="docs/screenshots/home-dark.png" alt="Dark theme" width="100%" /></td>
+</tr>
+</table>
+
+</div>
+
+---
+
+## 🚀 Features
+
+| | Feature | What it gives you |
+|---|---|---|
+| 🧩 | **Multi-language parsing** | Tree-sitter extracts files, classes, functions, imports, calls and inheritance for Python, JS, TS, Java and Go (Python `ast` + `radon` as fallback) |
+| 📏 | **Code metrics** | LOC, cyclomatic complexity (avg and peak), function/class counts, import counts |
+| 🕰️ | **Git analytics** | Commits, churn, contributors, file age, recent activity, **bug-fix commit detection** |
+| 🕸️ | **Dependency graph** | Neo4j graph with Cypher traversals (NetworkX fallback), PageRank and circular-dependency detection |
+| 💥 | **Change-impact analysis** | Direct and indirect dependents with the **import path as evidence** |
+| 🛡️ | **Explainable risk score** | Transparent heuristic score with per-factor breakdown (*why* a file is risky) |
+| 🧠 | **Temporal ML risk model** | Leakage-free temporal split; compares heuristic vs metrics-only vs metrics+Git vs metrics+Git+graph |
+| 🧹 | **Code-quality engine** | Long functions, large classes, deep nesting, too many parameters, duplicates, missing docstrings |
+| 💬 | **RAG assistant** | PostgreSQL + pgvector retrieval, answers cite **file path + line range** (JSON + FAISS fallback) |
+| 🎨 | **Modern dashboard** | Next.js UI, light and dark themes, command palette (`Ctrl K`), charts, interactive graph |
+
+---
+
+## 🏗️ Architecture
 
 ```mermaid
 flowchart TD
-    User["Developer / Next.js UI (localhost:3000)"] --> API["FastAPI Backend (localhost:8001)"]
-    API --> Ingest["1. Repo Ingestion (ingest.py)\nGit clone / local path"]
-    Ingest --> Metrics["2. AST & Radon Metrics (metrics.py)"]
-    Ingest --> GitStats["3. Git History Analytics (gitstats.py)"]
-    Metrics --> Graph["4. Dependency Graph & Impact\n(graph.py, neo4j_store.py - Neo4j / NetworkX)"]
-    Metrics --> Quality["5. Code Quality & Tech Debt\n(quality.py)"]
-    Graph --> Quality
-    Metrics --> Risk["6. Heuristic Risk Model (risk.py)"]
-    GitStats --> Risk
-    Graph --> Risk
-    Risk --> ML["7. ML Risk Predictor (ml/)\nLR / RF / XGBoost + joblib"]
-    Risk --> RAG["8. Hybrid RAG Assistant (rag/)\nStructured Store/Graph + pgvector / FAISS (all-MiniLM-L6-v2)"]
-    Quality --> RAG
-    RAG --> LLM["Configurable LLM Provider\n(Gemini / Groq / OpenAI via .env)"]
-    API --> Store["PostgreSQL + pgvector & Neo4j (Docker)\nwith JSON/NetworkX/FAISS fallbacks"]
+    U["👩‍💻 Developer<br/>Next.js UI · localhost:3000"] --> A["⚡ FastAPI Backend<br/>localhost:8001"]
+
+    A --> I["📥 Ingestion<br/>GitHub URL / local path"]
+    I --> P["🧩 Tree-sitter Parser<br/>(ast + radon fallback)"]
+    I --> G["🕰️ Git Analyzer<br/>churn · bug-fix · authors"]
+
+    P --> M["📏 Metrics & Quality Engine"]
+    P --> D["🕸️ Dependency Graph"]
+    G --> R
+    M --> R["🛡️ Risk Engine<br/>heuristic + temporal ML"]
+    D --> R
+    D --> X["💥 Change-Impact Engine"]
+
+    D --- N[("Neo4j<br/>NetworkX fallback")]
+    M --- PG[("PostgreSQL<br/>JSON fallback")]
+    R --- PG
+
+    P --> E["🔎 Chunk + Embed<br/>MiniLM"]
+    E --- V[("pgvector<br/>FAISS fallback")]
+    V --> L["🤖 RAG + LLM<br/>grounded answers"]
+    R --> L
+    X --> L
+
+    R --> A
+    X --> A
+    L --> A
 ```
 
-### Architecture Highlights
-- **Hybrid Storage & Selectable Fallbacks:** Controlled via `.env` flags:
-  - `RESULT_STORE=postgres|json` (`PostgresResultStore` / `JsonResultStore`)
-  - `GRAPH_STORE=neo4j|networkx` (`Neo4jGraphStore` / `NetworkxGraphStore`)
-  - `VECTOR_STORE=pgvector|faiss` (`PgvectorVectorStore` HNSW / `FaissVectorStore`)
-  - `PARSER=treesitter|ast` (`TreeSitterParser` multi-language / `PythonAstParser`)
-- **Lightweight Docker Databases:** `docker-compose.yml` runs only `pgvector/pgvector:pg16` (512 MB limit) and `neo4j:5-community` (896 MB limit); FastAPI and Next.js run natively for low laptop overhead.
-- **Read-Only Static Analysis:** Analyzed repositories are parsed statically and **never executed**.
-- **Configurable LLM Provider:** Controlled via `.env` (`LLM_PROVIDER`, `LLM_API_KEY`, `LLM_MODEL`); no keys are hardcoded or committed.
+**Design principle:** every storage and parsing layer sits behind an interface with a **fallback implementation**, so the app keeps working even if a database is offline.
 
 ---
 
-## Project Structure
+## 🧰 Tech Stack
 
-```
-CodeGen/
-├── backend/
-│   ├── app/
-│   │   ├── ingest.py         # Git clone & multi-language file discovery
-│   │   ├── metrics.py        # Parser-backed metrics orchestration
-│   │   ├── parsers/          # CodeParser interface: TreeSitterParser (Py/JS/TS/Java/Go) & PythonAstParser
-│   │   ├── storage/          # ResultStore, GraphStore, VectorStore (Postgres/pgvector, Neo4j, JSON/NX/FAISS)
-│   │   ├── gitstats.py       # Git log commit/churn/bug-fix analytics
-│   │   ├── graph.py          # Multi-language import graph, PageRank, circular dependencies
-│   │   ├── impact.py         # Multi-hop ancestor blast-radius traversal
-│   │   ├── risk.py           # Normalized heuristic risk score & explanations
-│   │   ├── quality.py        # Code smells & rule-based technical debt indicator
-│   │   ├── ml/               # Temporal snapshot dataset builder, model benchmark & joblib predictor
-│   │   ├── rag/              # Secret redaction, AST/docs chunking, pgvector/FAISS retrieval & LLM client
-│   │   └── main.py           # FastAPI application + /health/databases endpoint
-│   └── tests/                # Pytest test suite (storage, Docker, Neo4j, pgvector, Tree-sitter, ML, RAG)
-├── docker-compose.yml        # PostgreSQL+pgvector & Neo4j database containers
-├── docker/postgres/init.sql  # Enables pgvector extension on first start
-├── frontend/                 # Next.js (TypeScript, Tailwind CSS, Cytoscape.js, Recharts)
-├── scripts/
-│   ├── evaluate_impact.py    # Co-change precision, recall & top-K hit rate evaluation
-│   ├── evaluate_rag.py       # 20-question RAG citation & grounding evaluation
-│   ├── evaluate_performance.py # Stage-by-stage timing benchmark across 3 repo sizes
-│   └── test_run.py
-├── docs/
-│   └── EVALUATION.md         # Real measured evaluation tables
-├── data/                     # Cloned repos, JSON outputs, ML experiments & FAISS indices
-├── .env.example              # Environment variable template for LLM_PROVIDER / LLM_API_KEY
-└── requirements.txt
-```
+| Layer | Technology |
+|---|---|
+| **Frontend** | Next.js · TypeScript · Tailwind CSS · shadcn/ui · recharts · force-graph |
+| **Backend** | Python 3.11+ · FastAPI · Uvicorn |
+| **Parsing** | Tree-sitter (primary) · Python `ast` + `radon` (fallback) |
+| **Graph** | Neo4j + Cypher (primary) · NetworkX (fallback and algorithms) |
+| **Database** | PostgreSQL + pgvector (primary) · JSON + FAISS (fallback) |
+| **ML** | scikit-learn · XGBoost · joblib |
+| **RAG** | sentence-transformers (MiniLM) · configurable LLM provider |
+| **DevOps** | Docker Compose (databases) · Git · pytest |
 
 ---
 
-## Setup & Run Commands
+## ⚡ Quick Start
 
-### 1. Database Containers (Docker) & Backend Setup
-```bash
-cp .env.example .env   # Set local PostgreSQL/Neo4j passwords and optional LLM_API_KEY
-docker compose up -d --wait
-pip install -r requirements.txt
-```
+### Prerequisites
+Python 3.11+ · Node.js 18+ · Git · Docker Desktop (for Neo4j and PostgreSQL)
 
-Optionally migrate existing `data/` JSON artifacts into PostgreSQL & Neo4j:
 ```bash
-python -m backend.app.storage.migrate
-```
+# 1. Clone
+git clone https://github.com/<your-username>/CodeGenGuard.git
+cd CodeGenGuard
 
-Run the backend test suite:
-```bash
-python -m pytest backend/tests/ -v
-```
+# 2. Configure environment
+cp .env.example .env          # then edit values (DB passwords, LLM key)
 
-Start the FastAPI server (port `8001` avoids Windows port `8000` conflicts):
-```bash
+# 3. Start the databases (Neo4j + PostgreSQL/pgvector)
+docker compose up -d
+
+# 4. Backend
 cd backend
-uvicorn app.main:app --host 0.0.0.0 --port 8001
-```
+python -m venv .venv
+source .venv/bin/activate     # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+uvicorn app.main:app --reload --port 8001
 
-### 2. Frontend Setup
-```bash
+# 5. Frontend (new terminal)
 cd frontend
 npm install
-npm run dev
-```
-Ensure `frontend/.env.local` has `NEXT_PUBLIC_API_URL=http://localhost:8001` (matching your backend port), then open **[http://localhost:3000](http://localhost:3000)**.
-
-### 3. ML Training & Evaluation Scripts
-Run temporal ML training (creates `data/experiments/best_risk_model.joblib` and `data/experiments/results.json`):
-```bash
-python -c "from pathlib import Path; from backend.app.ml.train import run_training_pipeline; run_training_pipeline(Path('data'), ['pallets_flask', 'psf_requests', 'pallets_click'], 'encode_starlette')"
+npm run dev                   # → http://localhost:3000
 ```
 
-Run evaluation benchmarks (see [docs/EVALUATION.md](docs/EVALUATION.md) for measured results):
-```bash
-python scripts/evaluate_impact.py --repos pallets_click pallets_flask psf_requests
-python scripts/evaluate_rag.py --repo pallets_flask
-python scripts/evaluate_performance.py --repos bottlepy_bottle pallets_flask Python-World_python-mini-projects
-```
+Then open **http://localhost:3000**, paste a repository URL such as `https://github.com/pallets/click`, and click **Analyze Codebase**.
+
+> 💡 **No Docker?** Set the fallback backends in `.env` and everything still runs locally:
+> `RESULT_STORE=json` · `GRAPH_STORE=networkx` · `VECTOR_STORE=faiss` · `PARSER=ast`
+
+<details>
+<summary><b>⚙️ Environment variables</b></summary>
+
+| Variable | Values | Purpose |
+|---|---|---|
+| `RESULT_STORE` | `postgres` / `json` | Where analysis results are stored |
+| `GRAPH_STORE` | `neo4j` / `networkx` | Dependency graph backend |
+| `VECTOR_STORE` | `pgvector` / `faiss` | RAG vector search backend |
+| `PARSER` | `treesitter` / `ast` | Source-code parser |
+| `LLM_PROVIDER` / `LLM_API_KEY` / `LLM_MODEL` | provider config | AI assistant (keys are never committed) |
+| `NEXT_PUBLIC_API_URL` | `http://localhost:8001` | Backend URL used by the frontend |
+
+</details>
+
+<details>
+<summary><b>🛠️ Troubleshooting</b></summary>
+
+- **"Failed to fetch" in the UI:** backend not running, wrong `NEXT_PUBLIC_API_URL`, or CORS origin missing.
+- **Neo4j auth error:** check `NEO4J_*` values in `.env` match `docker-compose.yml`.
+- **pgvector missing:** ensure the `pgvector/pgvector` image is used and the `vector` extension is created.
+- **Out of memory:** lower Neo4j heap in `docker-compose.yml` or use the fallback backends.
+
+</details>
 
 ---
 
-## API Endpoints Reference
+## 🧮 How the Risk Score Works
+
+Each file is scored from **normalized (0 to 1)** signals, then combined with documented weights:
+
+```
+risk = w1·complexity + w2·churn + w3·dependents + w4·bug_fix_commits + w5·contributors
+```
+
+| Category | Meaning |
+|---|---|
+| 🔴 **High** | Prioritize review and testing |
+| 🟡 **Medium** | Watch closely when changing |
+| 🟢 **Low** | Low immediate concern |
+
+The dashboard shows the **per-factor breakdown**, so every score is explainable. The ML model is evaluated against this heuristic baseline using temporal validation.
+
+> ⚠️ Risk scores are **estimates to guide human review**, not guarantees of defects.
+
+---
+
+## 🔌 API Highlights
 
 | Method | Endpoint | Description |
 |---|---|---|
-| `GET` | `/health` | Server health check |
-| `GET` | `/health/databases` | Active backends plus live PostgreSQL+pgvector and Neo4j status |
-| `POST` | `/analyze` | Queue repository ingestion & analysis (`{"repo": "<url or path>"}`) |
-| `GET` | `/repos` | List analyzed repositories and status |
-| `GET` | `/repos/{id}/status` | Poll background job status |
-| `GET` | `/repos/{id}/overview` | Repo summary, complexity distribution & commits over time |
-| `GET` | `/repos/{id}/files` | Per-file AST metrics, git stats, graph metrics & heuristic risk |
-| `GET` | `/repos/{id}/graph` | Dependency graph nodes, edges & circular components |
-| `GET` | `/repos/{id}/impact?file=<path>&depth=3` | Direct & indirect dependents with dependency paths |
-| `GET` | `/repos/{id}/quality` | Detected code smells & rule-based technical debt indicator |
-| `GET` | `/repos/{id}/risk-ml` | ML 90-day bug-fix probability estimates (or clear message if untrained) |
-| `GET` | `/ml/experiments` | Temporal & unseen-repo ML benchmark comparison (`results.json`) |
-| `POST` | `/repos/{id}/ask` | Hybrid structured/FAISS RAG assistant (`{"question": "..."}`) |
+| `POST` | `/analyze` | Start analysis of a repository |
+| `GET` | `/repos` | List analyzed repositories |
+| `GET` | `/repos/{id}/files` | Metrics, Git stats and risk per file |
+| `GET` | `/repos/{id}/graph` | Dependency graph for visualization |
+| `GET` | `/repos/{id}/impact?file=…` | Change-impact with evidence paths |
+| `GET` | `/repos/{id}/quality` | Code-quality findings |
+| `GET` | `/repos/{id}/risk-ml` | ML risk estimates |
+| `POST` | `/repos/{id}/ask` | Grounded Q&A with sources |
+| `GET` | `/health/dependencies` | Status of databases and LLM provider |
+
+Interactive docs: **http://localhost:8001/docs**
 
 ---
 
-## ML Labeling Method & Heuristic Risk Formulation
+## ⚠️ Limitations
 
-### Heuristic Risk Score
-$$\text{Risk Score} = 0.30 \cdot C_{\text{norm}} + 0.25 \cdot Ch_{\text{norm}} + 0.20 \cdot D_{\text{norm}} + 0.15 \cdot B_{\text{norm}} + 0.10 \cdot A_{\text{norm}}$$
-Each factor (`cc_max`, `churn`, `in_degree`, `bug_fix_commits`, `contributor_count`) is min-max normalized to $[0, 1]$ per repository (`High >= 0.66`, `Medium >= 0.33`, `Low < 0.33`).
-
-### ML Snapshot Labeling (`backend/app/ml/dataset.py`)
-At historical snapshot dates $T$, features (`loc`, `cc_avg`, `cc_max`, `churn`, `commit_count`, `contributors`, `age_days`, `bug_fix_commits`, `in_degree`, `out_degree`, `pagerank`) are computed **only from commits at or before $T$**. The binary target label is `1` if the file received a commit whose subject matches `\b(fix(es|ed|ing)?|bugs?|patch(es|ed)?|errors?|issues?)\b` within `(T, T + 90 days]`, and `0` otherwise. Train/test splits are strictly chronological per repository with a `>= 90-day` embargo to prevent label leakage.
+- Static analysis only; dynamic imports, reflection and runtime wiring may be missed.
+- Bug-fix labels come from commit-message keywords and can be noisy.
+- Impact results are **potentially affected** files, not confirmed failures.
+- ML quality depends on repository history and size.
+- LLM answers are grounded in retrieved evidence but can still be imperfect.
 
 ---
 
-## Documented Limitations
+## 🗺️ Roadmap
 
-1. **Supported Languages (`PARSER=treesitter`):** Tree-sitter parsing supports Python, JavaScript/JSX, TypeScript/TSX, Java, and Go; `PARSER=ast` restricts analysis to Python files only. Missing-docstring quality ratios are currently evaluated on Python AST docstrings.
-2. **Static Analysis Only:** Analyzed repositories are never executed; dynamic imports (e.g., `importlib.import_module(...)`, `__import__(...)`) and runtime dependency injection are not resolved.
-3. **Noisy Bug-Fix Labels:** Labeling future 90-day bug fixes via commit-message keywords (`fix`, `bug`, `patch`, `error`, `issue`) misses silent bug fixes without keywords and can mislabel documentation/test tweaks or refactors containing those words.
-4. **Heuristic vs. ML Trade-Offs:** The heuristic score normalizes metrics within each repository, whereas ML models trained on raw LOC/churn/age can experience distribution shift across repositories of different ages and sizes (`results.json` shows Graph+Git features help unseen-repo ROC-AUC, while the heuristic baseline remains competitive). ML probabilities are statistical estimates, not guarantees.
-5. **LLM Limitations:** Even with strict evidence-only prompting, secret redaction, and chunk truncation, external LLMs can still misinterpret code snippets, omit nuance, or produce imperfect summaries; always verify cited `file:lines` sources directly.
+- [x] Multi-language parsing with Tree-sitter
+- [x] Neo4j dependency graph and Cypher impact queries
+- [x] PostgreSQL + pgvector RAG assistant
+- [x] Temporal ML risk estimation
+- [x] Light and dark dashboard
+- [ ] GitHub Pull Request integration (impact on every PR)
+- [ ] CI/CD risk gate
+- [ ] VS Code extension
+- [ ] Graph neural network risk models
+- [ ] Cross-repository learning
+
+---
+
+## 🙌 Contributing
+
+Contributions, issues and ideas are welcome. Fork the repo, create a feature branch, run `pytest` and `npm run lint`, then open a pull request.
+
+## 👨‍💻 Author
+
+**Om Jadhav**, B.E. Information Technology, Amrutvahini College of Engineering, Sangamner
+
+<div align="center">
+
+⭐ **If this project helps you, please star the repository.** ⭐
+
+<sub>Built with Python, FastAPI, Next.js, Neo4j and PostgreSQL.</sub>
+
+</div>
