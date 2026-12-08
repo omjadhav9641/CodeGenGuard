@@ -13,9 +13,12 @@ try:
         CodegenStatusResponse,
         Proposal,
         RetrievedContext,
+        ReviewDecision,
         ValidationReport,
     )
     from backend.app.codegen.proposer import generate_change_proposal
+    from backend.app.codegen.review import handle_review_decision
+    from backend.app.codegen.store import CodegenStore
     from backend.app.codegen.validators import validate_proposal
     from backend.app.config import get_codegen_config
     from backend.app.storage import get_result_store
@@ -27,9 +30,12 @@ except ImportError:
         CodegenStatusResponse,
         Proposal,
         RetrievedContext,
+        ReviewDecision,
         ValidationReport,
     )
     from app.codegen.proposer import generate_change_proposal
+    from app.codegen.review import handle_review_decision
+    from app.codegen.store import CodegenStore
     from app.codegen.validators import validate_proposal
     from app.config import get_codegen_config
     from app.storage import get_result_store
@@ -280,4 +286,49 @@ def validate_repo_codegen_proposal(id: str, pid: str):
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Failed to validate codegen proposal: {exc}",
+        )
+
+
+@router.get("/repos/{id}/codegen/proposals", response_model=List[Proposal])
+def list_repo_codegen_proposals(id: str):
+    """List all stored codegen proposals and their latest validation/review state."""
+    try:
+        return CodegenStore(app_config.DATA_DIR).list_proposals(id)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+
+
+@router.get("/repos/{id}/codegen/proposals/{pid}", response_model=Proposal)
+def get_repo_codegen_proposal(id: str, pid: str):
+    """Retrieve full detail (diff, validation report, revisions, decisions) for a proposal."""
+    try:
+        proposal = CodegenStore(app_config.DATA_DIR).get_proposal(id, pid)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+    if proposal is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Proposal '{pid}' not found for repository '{id}'.",
+        )
+    return proposal
+
+
+@router.post("/repos/{id}/codegen/proposals/{pid}/decision", response_model=Proposal)
+def decide_repo_codegen_proposal(id: str, pid: str, payload: ReviewDecision):
+    """Apply a developer decision (accept, reject, or edit + revalidate) to a proposal."""
+    try:
+        return handle_review_decision(
+            repo_id=id,
+            proposal_id=pid,
+            decision=payload,
+            data_dir=app_config.DATA_DIR,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to process review decision: {exc}",
         )

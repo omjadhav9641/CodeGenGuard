@@ -11,6 +11,7 @@ try:
         ValidationReport,
     )
     from backend.app.codegen.proposer import generate_change_proposal
+    from backend.app.codegen.review import handle_review_decision
     from backend.app.codegen.router import probe_codegen_status, router
     from backend.app.codegen.store import CodegenStore
     from backend.app.codegen.validators import validate_proposal
@@ -27,6 +28,7 @@ except ImportError:
         ValidationReport,
     )
     from app.codegen.proposer import generate_change_proposal
+    from app.codegen.review import handle_review_decision
     from app.codegen.router import probe_codegen_status, router
     from app.codegen.store import CodegenStore
     from app.codegen.validators import validate_proposal
@@ -42,6 +44,7 @@ __all__ = [
     "ReviewDecision",
     "ValidationReport",
     "generate_change_proposal",
+    "handle_review_decision",
     "probe_codegen_status",
     "retrieve_codegen_context",
     "router",
