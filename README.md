@@ -90,8 +90,6 @@ Everything is shown in one interactive dashboard (light and dark themes).
 
 <div align="center">
 
-<!-- Replace these image paths with your real screenshots (see docs/screenshots/README.md) -->
-
 ### 🏠 Home: analyze any repository
 <img src="docs/screenshots/home-dark.png" alt="Home page, dark theme" width="92%" />
 
