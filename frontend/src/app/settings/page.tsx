@@ -1,12 +1,14 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Bot, CheckCircle2, Database, RefreshCw, Server, XCircle } from "lucide-react";
+import { Bot, CheckCircle2, Database, RefreshCw, Server, Sparkles, XCircle } from "lucide-react";
 import ThemeToggle from "@/components/ThemeToggle";
 import {
   checkHealth,
+  CodegenStatusResponse,
   DatabaseHealthResponse,
   getApiBaseUrl,
+  getCodegenStatus,
   getDatabaseHealth,
   setApiBaseUrl,
 } from "@/lib/api";
@@ -33,11 +35,15 @@ export default function SettingsPage() {
     error?: string;
   } | null>(null);
   const [dbHealth, setDbHealth] = useState<DatabaseHealthResponse | null>(null);
+  const [codegenStatus, setCodegenStatus] = useState<CodegenStatusResponse | null>(null);
 
   const fetchDbStatus = () => {
     getDatabaseHealth()
       .then((res) => setDbHealth(res))
       .catch(() => setDbHealth(null));
+    getCodegenStatus()
+      .then((cg) => setCodegenStatus(cg))
+      .catch(() => setCodegenStatus(null));
   };
 
   const testConnection = async (targetUrl?: string) => {
@@ -56,6 +62,7 @@ export default function SettingsPage() {
       const msg = err instanceof Error ? err.message : "Unable to reach backend";
       setHealth({ online: false, error: msg });
       setDbHealth(null);
+      setCodegenStatus(null);
       toast({ type: "error", title: "Backend unreachable", description: url });
     } finally {
       setChecking(false);
@@ -71,6 +78,11 @@ export default function SettingsPage() {
           getDatabaseHealth()
             .then((db) => {
               if (!cancelled) setDbHealth(db);
+            })
+            .catch(() => {});
+          getCodegenStatus()
+            .then((cg) => {
+              if (!cancelled) setCodegenStatus(cg);
             })
             .catch(() => {});
         }
@@ -252,6 +264,80 @@ export default function SettingsPage() {
             <p className="text-muted-foreground">
               Connect to the backend server above to inspect active database and parser backends.
             </p>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Code Generation & Validation Module Card */}
+      <Card>
+        <CardHeader>
+          <div>
+            <CardTitle className="flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-[var(--accent)]" /> Code Generation &amp; Validation
+            </CardTitle>
+            <CardDescription>
+              Optional module controlled by <code className="font-mono">CODEGEN_ENABLED</code> in <code className="font-mono">.env</code>.
+            </CardDescription>
+          </div>
+          {codegenStatus && (
+            <Badge variant={codegenStatus.enabled ? "low" : "default"}>
+              {codegenStatus.enabled ? "Enabled" : "Disabled"}
+            </Badge>
+          )}
+        </CardHeader>
+        <CardContent className="space-y-3 text-xs">
+          {!codegenStatus ? (
+            <p className="text-muted-foreground">
+              Connect to the backend server above to inspect Codegen &amp; Validation status.
+            </p>
+          ) : !codegenStatus.enabled ? (
+            <p className="text-muted-foreground leading-relaxed">
+              The Codegen &amp; Validation module is currently disabled (<code className="font-mono text-foreground">CODEGEN_ENABLED=false</code>). Set <code className="font-mono text-foreground">CODEGEN_ENABLED=true</code> in <code className="font-mono text-foreground">.env</code> and restart the backend to enable it.
+            </p>
+          ) : (
+            <>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                {[
+                  { label: "Max Files", value: String(codegenStatus.config.max_files ?? 5) },
+                  { label: "Max Diff Lines", value: String(codegenStatus.config.max_diff_lines ?? 500) },
+                  { label: "Sandbox Mode", value: String(codegenStatus.config.sandbox ?? "docker") },
+                  { label: "Check Timeout", value: `${codegenStatus.config.check_timeout_sec ?? 60}s` },
+                ].map((item) => (
+                  <div key={item.label} className="rounded-lg border border-border bg-muted/40 px-3 py-2">
+                    <div className="text-[11px] text-muted-foreground">{item.label}</div>
+                    <div className="font-mono font-semibold text-foreground mt-0.5">{item.value}</div>
+                  </div>
+                ))}
+              </div>
+              <div className="rounded-lg border border-border bg-card px-3 py-2">
+                <div className="flex items-center justify-between">
+                  <span className="font-medium text-foreground">Docker Sandbox</span>
+                  <Badge variant={codegenStatus.sandbox.available ? "low" : "medium"}>
+                    {codegenStatus.sandbox.available ? "Ready" : "Unavailable"}
+                  </Badge>
+                </div>
+                <p className="text-[11px] font-mono text-muted-foreground mt-1">
+                  {codegenStatus.sandbox.available
+                    ? `Docker daemon v${codegenStatus.sandbox.server_version || "ok"} (${codegenStatus.sandbox.mode})`
+                    : codegenStatus.sandbox.reason || "Sandbox unavailable"}
+                </p>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {Object.entries(codegenStatus.validators).map(([name, info]) => (
+                  <div key={name} className="rounded-lg border border-border bg-card px-2.5 py-2">
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="font-mono font-semibold text-foreground">{name}</span>
+                      <Badge variant={info.available ? "low" : "default"}>
+                        {info.available ? "Ready" : "Missing"}
+                      </Badge>
+                    </div>
+                    <p className="text-[10px] font-mono text-muted-foreground mt-1 truncate" title={info.version || info.reason || ""}>
+                      {info.available ? (info.version || "Available") : (info.reason || "Not found")}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </>
           )}
         </CardContent>
       </Card>

@@ -4,7 +4,7 @@ import React from "react";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 
-type RepoTab = "overview" | "risk" | "graph" | "impact" | "quality" | "ml" | "assistant";
+type RepoTab = "overview" | "risk" | "graph" | "impact" | "quality" | "ml" | "assistant" | "codegen";
 
 const LABELS: Record<RepoTab, string> = {
   overview: "Overview",
@@ -14,6 +14,7 @@ const LABELS: Record<RepoTab, string> = {
   quality: "Code Quality",
   ml: "ML Results",
   assistant: "AI Assistant",
+  codegen: "Codegen & Validation",
 };
 
 export default function RepoNav({

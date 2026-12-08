@@ -15,6 +15,7 @@ import {
   Search,
   Settings,
   ShieldAlert,
+  Sparkles,
   Zap,
 } from "lucide-react";
 import { FileRisk, getRepoFiles, RepoMeta } from "@/lib/api";
@@ -34,11 +35,13 @@ export default function CommandPalette({
   onClose,
   activeRepo,
   repos,
+  codegenEnabled = false,
 }: {
   open: boolean;
   onClose: () => void;
   activeRepo: string | null;
   repos: RepoMeta[];
+  codegenEnabled?: boolean;
 }) {
   const router = useRouter();
   const reduced = useReducedMotion();
@@ -146,6 +149,15 @@ export default function CommandPalette({
           icon: <Bot className="w-4 h-4" />,
         }
       );
+      if (codegenEnabled) {
+        list.push({
+          id: "page-codegen",
+          group: "Pages",
+          label: `Codegen & Validation — ${activeRepo}`,
+          href: `/repos/${enc}/codegen`,
+          icon: <Sparkles className="w-4 h-4" />,
+        });
+      }
     }
 
     for (const r of repos.filter((x) => x.status === "done")) {
@@ -174,7 +186,7 @@ export default function CommandPalette({
     }
 
     return list;
-  }, [activeRepo, repos, repoFiles]);
+  }, [activeRepo, repos, repoFiles, codegenEnabled]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();

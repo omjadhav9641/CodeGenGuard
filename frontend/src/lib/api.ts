@@ -445,3 +445,292 @@ export async function askRepoAssistant(id: string, question: string): Promise<As
     body: JSON.stringify({ question }),
   });
 }
+
+// ============================================================================
+// Optional Code Generation & Validation Module API
+// ============================================================================
+
+export interface ValidatorToolStatus {
+  available: boolean;
+  path?: string | null;
+  version?: string | null;
+  reason?: string | null;
+}
+
+export interface CodegenStatusResponse {
+  enabled: boolean;
+  config: {
+    enabled?: boolean;
+    max_files?: number;
+    max_diff_lines?: number;
+    sandbox?: string;
+    check_timeout_sec?: number;
+  };
+  validators: Record<string, ValidatorToolStatus>;
+  sandbox: {
+    available: boolean;
+    mode?: string;
+    docker_cli?: boolean;
+    daemon_running?: boolean;
+    server_version?: string;
+    reason?: string | null;
+  };
+}
+
+export interface CodegenChangeRequest {
+  request: string;
+  target_files?: string[];
+  max_files?: number;
+  max_diff_lines?: number;
+}
+
+export interface CodegenContextSnippet {
+  file: string;
+  lines: string;
+  type: string;
+  symbol?: string | null;
+  score?: number | null;
+  text: string;
+}
+
+export interface CodegenRetrievedContext {
+  repo_id: string;
+  request: string;
+  relevant_files: Array<{
+    file: string;
+    reason: string;
+    relevance_score: number;
+    risk_score?: number | null;
+    risk_category?: string | null;
+  }>;
+  snippets: CodegenContextSnippet[];
+  dependents: Record<
+    string,
+    {
+      found_in_graph: boolean;
+      total_impacted: number;
+      direct_count: number;
+      indirect_count: number;
+      direct: ImpactEntry[];
+      indirect: ImpactEntry[];
+      imports: string[];
+    }
+  >;
+  related_tests: string[];
+  style_hints: Array<Record<string, unknown>>;
+  risk_summary: Record<string, Record<string, unknown>>;
+  quality_summary: Record<string, Record<string, unknown>>;
+  git_summary: Record<string, Record<string, unknown>>;
+  sources: RagSource[];
+  total_chars: number;
+  budget_chars: number;
+  redacted: boolean;
+}
+
+export interface CodegenCheckResult {
+  name: string;
+  status: "passed" | "failed" | "skipped" | "error";
+  duration_sec: number;
+  summary: string;
+  reason?: string | null;
+  raw_output_truncated: string;
+  files: string[];
+  details: Record<string, unknown>;
+}
+
+export interface CodegenValidationReport {
+  proposal_id: string;
+  revision: number;
+  overall_status: "all executed checks passed" | "some checks failed" | "some checks skipped";
+  checks: CodegenCheckResult[];
+  changed_files: string[];
+  impact_delta: {
+    added_edges?: Array<{ source: string; target: string }>;
+    removed_edges?: Array<{ source: string; target: string }>;
+    new_cycles?: string[][];
+    file_deltas?: Record<
+      string,
+      {
+        risk_before?: number | null;
+        risk_after?: number | null;
+        risk_category_before?: string | null;
+        risk_category_after?: string | null;
+        cc_max_before?: number | null;
+        cc_max_after?: number | null;
+        loc_before?: number | null;
+        loc_after?: number | null;
+        in_degree_before?: number;
+        in_degree_after?: number;
+      }
+    >;
+    blast_radius?: Record<
+      string,
+      {
+        found_in_graph: boolean;
+        total_impacted: number;
+        direct_count: number;
+        indirect_count: number;
+        sample_paths: string[];
+      }
+    >;
+  };
+  quality_delta: {
+    skipped?: boolean;
+    new_smells?: Array<{
+      type?: string;
+      severity?: string;
+      file?: string;
+      line?: number;
+      reason?: string;
+    }>;
+    resolved_smells?: Array<{
+      type?: string;
+      severity?: string;
+      file?: string;
+      line?: number;
+      reason?: string;
+    }>;
+  };
+  sandbox_used: boolean;
+  disclaimer: string;
+  validated_at: string;
+}
+
+export interface CodegenProposal {
+  proposal_id: string;
+  repo_id: string;
+  request: string;
+  target_files: string[];
+  diff: string;
+  explanation: string;
+  assumptions: string[];
+  changed_files: string[];
+  diff_stats: {
+    added_lines?: number;
+    deleted_lines?: number;
+    changed_lines?: number;
+    hunks?: number;
+  };
+  context_sources: RagSource[];
+  attempts: Array<{
+    attempt: number;
+    status: string;
+    error?: string | null;
+    files?: string[];
+    timestamp?: string;
+  }>;
+  model_used?: string | null;
+  provider_used?: string | null;
+  status: "proposed" | "validated" | "accepted" | "rejected" | "edited" | "invalid";
+  revision: number;
+  revisions: Array<Record<string, unknown>>;
+  validation?: CodegenValidationReport | null;
+  decisions: Array<{
+    action: string;
+    revision: number;
+    note?: string;
+    validation_status?: string;
+    artifacts?: Record<string, unknown>;
+    timestamp?: string;
+  }>;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CodegenReviewDecisionPayload {
+  action: "accept" | "reject" | "edit";
+  edited_diff?: string;
+  note?: string;
+  create_branch?: boolean;
+  apply_to_working_copy?: boolean;
+}
+
+export async function getCodegenStatus(): Promise<CodegenStatusResponse> {
+  const base = getApiBaseUrl();
+  try {
+    const res = await fetch(`${base}/codegen/status`, { cache: "no-store" });
+    if (res.status === 404) {
+      return {
+        enabled: false,
+        config: { enabled: false },
+        validators: {},
+        sandbox: { available: false, reason: "CODEGEN_ENABLED is false on backend" },
+      };
+    }
+    if (res.ok) {
+      return (await res.json()) as CodegenStatusResponse;
+    }
+  } catch {
+    // Fall through to apiFetch if primary URL fails
+  }
+  try {
+    return await apiFetch<CodegenStatusResponse>("/codegen/status");
+  } catch (err: unknown) {
+    if (err instanceof ApiError && err.message.includes("404")) {
+      return {
+        enabled: false,
+        config: { enabled: false },
+        validators: {},
+        sandbox: { available: false, reason: "CODEGEN_ENABLED is false on backend" },
+      };
+    }
+    throw err;
+  }
+}
+
+export async function retrieveCodegenContext(
+  id: string,
+  payload: CodegenChangeRequest
+): Promise<CodegenRetrievedContext> {
+  return apiFetch<CodegenRetrievedContext>(`/repos/${encodeURIComponent(id)}/codegen/context`, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function proposeCodegenChange(
+  id: string,
+  payload: CodegenChangeRequest
+): Promise<CodegenProposal> {
+  return apiFetch<CodegenProposal>(`/repos/${encodeURIComponent(id)}/codegen/propose`, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function validateCodegenProposal(
+  id: string,
+  proposalId: string
+): Promise<CodegenValidationReport> {
+  return apiFetch<CodegenValidationReport>(
+    `/repos/${encodeURIComponent(id)}/codegen/proposals/${encodeURIComponent(proposalId)}/validate`,
+    { method: "POST" }
+  );
+}
+
+export async function listCodegenProposals(id: string): Promise<CodegenProposal[]> {
+  return apiFetch<CodegenProposal[]>(`/repos/${encodeURIComponent(id)}/codegen/proposals`);
+}
+
+export async function getCodegenProposal(
+  id: string,
+  proposalId: string
+): Promise<CodegenProposal> {
+  return apiFetch<CodegenProposal>(
+    `/repos/${encodeURIComponent(id)}/codegen/proposals/${encodeURIComponent(proposalId)}`
+  );
+}
+
+export async function decideCodegenProposal(
+  id: string,
+  proposalId: string,
+  payload: CodegenReviewDecisionPayload
+): Promise<CodegenProposal> {
+  return apiFetch<CodegenProposal>(
+    `/repos/${encodeURIComponent(id)}/codegen/proposals/${encodeURIComponent(proposalId)}/decision`,
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }
+  );
+}

@@ -22,10 +22,11 @@ import {
   Search,
   Settings,
   ShieldAlert,
+  Sparkles,
   X,
   Zap,
 } from "lucide-react";
-import { checkHealth, getApiBaseUrl, getRepos, RepoMeta } from "@/lib/api";
+import { checkHealth, getApiBaseUrl, getCodegenStatus, getRepos, RepoMeta } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { Button, useToast } from "@/components/ui";
 import ThemeToggle from "./ThemeToggle";
@@ -205,6 +206,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
   const [repos, setRepos] = useState<RepoMeta[]>([]);
   const [backendOnline, setBackendOnline] = useState<boolean | null>(null);
+  const [codegenEnabled, setCodegenEnabled] = useState<boolean>(false);
   const [apiUrl, setApiUrl] = useState<string>("http://localhost:8001");
 
   // Extract repoId from /repos/<id>/... if present
@@ -222,10 +224,15 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       await checkHealth();
       setBackendOnline(true);
       setApiUrl(getApiBaseUrl());
-      const list = await getRepos();
+      const [list, cg] = await Promise.all([
+        getRepos(),
+        getCodegenStatus().catch(() => null),
+      ]);
       setRepos(list);
+      setCodegenEnabled(Boolean(cg?.enabled));
     } catch {
       setBackendOnline(false);
+      setCodegenEnabled(false);
       setApiUrl(getApiBaseUrl());
     }
   }, []);
@@ -238,11 +245,18 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         if (cancelled) return;
         setBackendOnline(true);
         setApiUrl(getApiBaseUrl());
-        const list = await getRepos();
-        if (!cancelled) setRepos(list);
+        const [list, cg] = await Promise.all([
+          getRepos(),
+          getCodegenStatus().catch(() => null),
+        ]);
+        if (!cancelled) {
+          setRepos(list);
+          setCodegenEnabled(Boolean(cg?.enabled));
+        }
       } catch {
         if (!cancelled) {
           setBackendOnline(false);
+          setCodegenEnabled(false);
           setApiUrl(getApiBaseUrl());
         }
       }
@@ -276,6 +290,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     else if (pathname.endsWith("/impact")) router.push(`/repos/${enc}/impact`);
     else if (pathname.endsWith("/ml")) router.push(`/repos/${enc}/ml`);
     else if (pathname.endsWith("/assistant")) router.push(`/repos/${enc}/assistant`);
+    else if (pathname.endsWith("/codegen")) router.push(`/repos/${enc}/codegen`);
     else if (pathname.startsWith("/repos/")) router.push(`/repos/${enc}`);
     else router.push(`/repos/${enc}/overview`);
   };
@@ -292,7 +307,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const repoNavItems = useMemo(() => {
     if (!activeRepo) return [];
     const enc = encodeURIComponent(activeRepo);
-    return [
+    const items = [
       { key: "overview", label: "Overview", href: `/repos/${enc}/overview`, icon: BarChart3 },
       { key: "risk", label: "Risk Analysis", href: `/repos/${enc}`, icon: ShieldAlert },
       { key: "quality", label: "Code Quality", href: `/repos/${enc}/quality`, icon: FileWarning },
@@ -301,7 +316,16 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       { key: "ml", label: "ML Results", href: `/repos/${enc}/ml`, icon: BrainCircuit },
       { key: "assistant", label: "AI Assistant", href: `/repos/${enc}/assistant`, icon: Bot },
     ];
-  }, [activeRepo]);
+    if (codegenEnabled) {
+      items.push({
+        key: "codegen",
+        label: "Codegen & Validation",
+        href: `/repos/${enc}/codegen`,
+        icon: Sparkles,
+      });
+    }
+    return items;
+  }, [activeRepo, codegenEnabled]);
 
   const isNavItemActive = (href: string, key: string) => {
     if (key === "home") return pathname === "/";
@@ -510,6 +534,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         onClose={() => setPaletteOpen(false)}
         activeRepo={activeRepo}
         repos={repos}
+        codegenEnabled={codegenEnabled}
       />
 
       <AnalyzeModal
