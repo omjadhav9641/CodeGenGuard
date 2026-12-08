@@ -237,7 +237,9 @@ Then open **http://localhost:3000**, paste a repository URL such as `https://git
 | `GRAPH_STORE` | `neo4j` / `networkx` | Dependency graph backend |
 | `VECTOR_STORE` | `pgvector` / `faiss` | RAG vector search backend |
 | `PARSER` | `treesitter` / `ast` | Source-code parser |
-| `LLM_PROVIDER` / `LLM_API_KEY` / `LLM_MODEL` | provider config | AI assistant (keys are never committed) |
+| `LLM_PROVIDER` / `LLM_API_KEY` / `LLM_MODEL` | provider config | AI assistant and codegen proposals (keys are never committed) |
+| `CODEGEN_ENABLED` | `false` / `true` | Enables optional Code Generation & Validation module (`false` by default) |
+| `CODEGEN_SANDBOX` | `docker` / `off` | Runs executing checks (`pytest`, `mypy`/`tsc`) only inside Docker sandbox |
 | `NEXT_PUBLIC_API_URL` | `http://localhost:8001` | Backend URL used by the frontend |
 
 </details>
@@ -292,13 +294,29 @@ Interactive docs: **http://localhost:8001/docs**
 
 ---
 
+## 🛠️ Optional Code Generation & Validation (`CODEGEN_ENABLED=true`)
+
+When enabled in `.env`, **CodeGenGuard** adds an isolated Code Generation & Validation tab (`/repos/{id}/codegen`) that uses existing analysis and RAG outputs to propose, validate, and review patches:
+
+- **Context Retrieval (`POST /repos/{id}/codegen/context`):** Assembles budgeted, secret-redacted snippets, dependents/blast-radius, related tests, risk/quality findings, and style hints.
+- **Diff Proposal (`POST /repos/{id}/codegen/propose`):** Generates unified diffs (with up to 2 automatic repair attempts) and enforces path, secret, binary, and size guardrails.
+- **Isolated Validation (`POST /repos/{id}/codegen/proposals/{pid}/validate`):** Applies patches only to a throwaway copy and runs `patch_apply`, `syntax`, `lint` (`ruff`/`eslint` if installed), `static_analysis` (`quality.py` delta), `impact_risk` (`graph`/`impact`/`risk` delta), and sandboxed `type_check` / `tests` (inside a `--network=none` Docker container when built and running).
+- **Explicit Developer Review (`POST /repos/{id}/codegen/proposals/{pid}/decision`):** Supports Accept (exports `.patch`, summary markdown, and optional local branch in a repo copy), Reject, or Edit + Revalidate.
+
+> ⚠️ **Important:** Passing checks does **not** guarantee that generated code is correct or secure. See [docs/CODEGEN.md](docs/CODEGEN.md) for the full safety model and check definitions.
+
+<!-- Optional screenshot placeholder: docs/screenshots/codegen-validation.png -->
+
+---
+
 ## ⚠️ Limitations
 
 - Static analysis only; dynamic imports, reflection and runtime wiring may be missed.
 - Bug-fix labels come from commit-message keywords and can be noisy.
 - Impact results are **potentially affected** files, not confirmed failures.
 - ML quality depends on repository history and size.
-- LLM answers are grounded in retrieved evidence but can still be imperfect.
+- LLM answers and generated patches are grounded in retrieved evidence but can still be wrong even if validation checks pass.
+- Sandboxed test execution depends on a runnable Docker environment and offline-available dependencies; linters/type-checkers only cover what is installed and configured.
 
 ---
 
