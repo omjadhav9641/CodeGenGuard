@@ -1,4 +1,5 @@
 try:
+    from backend.app.codegen.context import retrieve_codegen_context
     from backend.app.codegen.models import (
         ChangeRequest,
         CheckResult,
@@ -12,6 +13,7 @@ try:
     from backend.app.codegen.router import probe_codegen_status, router
     from backend.app.codegen.store import CodegenStore
 except ImportError:
+    from app.codegen.context import retrieve_codegen_context
     from app.codegen.models import (
         ChangeRequest,
         CheckResult,
@@ -36,5 +38,6 @@ __all__ = [
     "ReviewDecision",
     "ValidationReport",
     "probe_codegen_status",
+    "retrieve_codegen_context",
     "router",
 ]

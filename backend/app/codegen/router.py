@@ -3,14 +3,26 @@ import subprocess
 import sys
 from typing import Any, Dict, List
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException, status
 
 try:
-    from backend.app.codegen.models import CodegenStatusResponse
-    from backend.app.config import get_codegen_config
+    from backend.app.codegen.context import retrieve_codegen_context
+    from backend.app.codegen.models import (
+        ChangeRequest,
+        CodegenStatusResponse,
+        RetrievedContext,
+    )
+    from backend.app.config import DATA_DIR, get_codegen_config
+    from backend.app.storage import get_result_store
 except ImportError:
-    from app.codegen.models import CodegenStatusResponse
-    from app.config import get_codegen_config
+    from app.codegen.context import retrieve_codegen_context
+    from app.codegen.models import (
+        ChangeRequest,
+        CodegenStatusResponse,
+        RetrievedContext,
+    )
+    from app.config import DATA_DIR, get_codegen_config
+    from app.storage import get_result_store
 
 router = APIRouter(tags=["codegen"])
 
@@ -165,3 +177,38 @@ def probe_codegen_status() -> CodegenStatusResponse:
 def get_codegen_status():
     """Return codegen configuration, host validator availability, and sandbox status."""
     return probe_codegen_status()
+
+
+@router.post("/repos/{id}/codegen/context", response_model=RetrievedContext)
+def get_repo_codegen_context(id: str, payload: ChangeRequest):
+    """Retrieve budgeted, secret-redacted context and analysis facts for a change request."""
+    req_text = payload.request.strip()
+    if not req_text:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Change request cannot be empty.",
+        )
+
+    st = get_result_store(DATA_DIR).get_status(id)
+    if st and st.get("status") in ("pending", "running"):
+        raise HTTPException(
+            status_code=status.HTTP_202_ACCEPTED,
+            detail=f"Analysis for '{id}' is still {st.get('status')}.",
+        )
+
+    try:
+        return retrieve_codegen_context(
+            repo_id=id,
+            data_dir=DATA_DIR,
+            change_request=payload,
+        )
+    except FileNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(exc),
+        )
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to retrieve codegen context: {exc}",
+        )
