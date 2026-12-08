@@ -13,8 +13,10 @@ try:
         CodegenStatusResponse,
         Proposal,
         RetrievedContext,
+        ValidationReport,
     )
     from backend.app.codegen.proposer import generate_change_proposal
+    from backend.app.codegen.validators import validate_proposal
     from backend.app.config import get_codegen_config
     from backend.app.storage import get_result_store
 except ImportError:
@@ -25,8 +27,10 @@ except ImportError:
         CodegenStatusResponse,
         Proposal,
         RetrievedContext,
+        ValidationReport,
     )
     from app.codegen.proposer import generate_change_proposal
+    from app.codegen.validators import validate_proposal
     from app.config import get_codegen_config
     from app.storage import get_result_store
 
@@ -259,4 +263,21 @@ def propose_repo_codegen_change(id: str, payload: ChangeRequest):
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Failed to generate codegen proposal: {exc}",
+        )
+
+
+@router.post("/repos/{id}/codegen/proposals/{pid}/validate", response_model=ValidationReport)
+def validate_repo_codegen_proposal(id: str, pid: str):
+    """Run all isolated validation checks on a stored codegen proposal."""
+    data_dir = app_config.DATA_DIR
+    try:
+        return validate_proposal(repo_id=id, proposal_id=pid, data_dir=data_dir)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to validate codegen proposal: {exc}",
         )

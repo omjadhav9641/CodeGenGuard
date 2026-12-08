@@ -1,0 +1,11 @@
+FROM python:3.11-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1
+
+RUN useradd --create-home --uid 1000 --shell /bin/sh sandbox \
+    && pip install --no-cache-dir pytest==8.3.4 ruff==0.8.4 mypy==1.13.0
+
+USER sandbox
+WORKDIR /workspace

@@ -1,0 +1,7 @@
+FROM node:20-slim
+
+RUN npm install -g --no-audit --no-fund typescript@5.7.2 eslint@9.16.0 \
+    && npm cache clean --force
+
+USER node
+WORKDIR /workspace
