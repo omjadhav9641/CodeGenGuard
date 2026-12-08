@@ -1,0 +1,167 @@
+import shutil
+import subprocess
+import sys
+from typing import Any, Dict, List
+
+from fastapi import APIRouter
+
+try:
+    from backend.app.codegen.models import CodegenStatusResponse
+    from backend.app.config import get_codegen_config
+except ImportError:
+    from app.codegen.models import CodegenStatusResponse
+    from app.config import get_codegen_config
+
+router = APIRouter(tags=["codegen"])
+
+
+def _probe_cli_tool(
+    cmd: List[str],
+    display_name: str,
+    timeout: int = 3,
+) -> Dict[str, Any]:
+    """Probe whether a CLI validator binary exists and report its version line."""
+    exe = shutil.which(cmd[0])
+    if not exe:
+        return {
+            "available": False,
+            "path": None,
+            "version": None,
+            "reason": f"'{cmd[0]}' executable not found on PATH",
+        }
+    try:
+        proc = subprocess.run(
+            cmd,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+        )
+        out = (proc.stdout or proc.stderr or "").strip().splitlines()
+        version_line = out[0].strip() if out else None
+        if proc.returncode == 0:
+            return {
+                "available": True,
+                "path": exe,
+                "version": version_line or f"{display_name} available",
+                "reason": None,
+            }
+        return {
+            "available": False,
+            "path": exe,
+            "version": version_line,
+            "reason": version_line or f"{display_name} exited with code {proc.returncode}",
+        }
+    except subprocess.TimeoutExpired:
+        return {
+            "available": False,
+            "path": exe,
+            "version": None,
+            "reason": f"{display_name} timed out after {timeout}s",
+        }
+    except Exception as exc:
+        return {
+            "available": False,
+            "path": exe,
+            "version": None,
+            "reason": f"{type(exc).__name__}: {exc}",
+        }
+
+
+def _probe_pytest() -> Dict[str, Any]:
+    """Probe pytest via PATH or current Python interpreter."""
+    direct = _probe_cli_tool(["pytest", "--version"], "pytest")
+    if direct["available"]:
+        return direct
+    return _probe_cli_tool([sys.executable, "-m", "pytest", "--version"], "pytest")
+
+
+def probe_docker_sandbox(sandbox_mode: str) -> Dict[str, Any]:
+    """Check whether Docker daemon is reachable and sandbox execution is ready."""
+    if sandbox_mode == "off":
+        return {
+            "available": False,
+            "mode": "off",
+            "docker_cli": bool(shutil.which("docker")),
+            "daemon_running": False,
+            "reason": "Sandbox disabled via CODEGEN_SANDBOX=off",
+        }
+
+    docker_exe = shutil.which("docker")
+    if not docker_exe:
+        return {
+            "available": False,
+            "mode": sandbox_mode,
+            "docker_cli": False,
+            "daemon_running": False,
+            "reason": "Docker CLI not found on PATH",
+        }
+
+    try:
+        proc = subprocess.run(
+            ["docker", "info", "--format", "{{.ServerVersion}}"],
+            capture_output=True,
+            text=True,
+            timeout=3,
+        )
+        if proc.returncode == 0:
+            ver = (proc.stdout or "").strip() or "unknown"
+            return {
+                "available": True,
+                "mode": sandbox_mode,
+                "docker_cli": True,
+                "daemon_running": True,
+                "server_version": ver,
+                "reason": None,
+            }
+        err = (proc.stderr or proc.stdout or "").strip().splitlines()
+        return {
+            "available": False,
+            "mode": sandbox_mode,
+            "docker_cli": True,
+            "daemon_running": False,
+            "reason": err[0] if err else "Docker daemon is not reachable",
+        }
+    except subprocess.TimeoutExpired:
+        return {
+            "available": False,
+            "mode": sandbox_mode,
+            "docker_cli": True,
+            "daemon_running": False,
+            "reason": "Docker daemon check timed out after 3s",
+        }
+    except Exception as exc:
+        return {
+            "available": False,
+            "mode": sandbox_mode,
+            "docker_cli": True,
+            "daemon_running": False,
+            "reason": f"{type(exc).__name__}: {exc}",
+        }
+
+
+def probe_codegen_status() -> CodegenStatusResponse:
+    """Inspect real availability of codegen configuration, validators, and Docker sandbox."""
+    cfg = get_codegen_config()
+    validators = {
+        "git": _probe_cli_tool(["git", "--version"], "git"),
+        "ruff": _probe_cli_tool(["ruff", "--version"], "ruff"),
+        "eslint": _probe_cli_tool(["eslint", "--version"], "eslint"),
+        "mypy": _probe_cli_tool(["mypy", "--version"], "mypy"),
+        "pyright": _probe_cli_tool(["pyright", "--version"], "pyright"),
+        "tsc": _probe_cli_tool(["tsc", "--version"], "tsc"),
+        "pytest": _probe_pytest(),
+        "docker": _probe_cli_tool(["docker", "--version"], "docker"),
+    }
+    sandbox = probe_docker_sandbox(cfg["sandbox"])
+    return CodegenStatusResponse(
+        enabled=cfg["enabled"],
+        config=cfg,
+        validators=validators,
+        sandbox=sandbox,
+    )
+
+
+@router.get("/codegen/status", response_model=CodegenStatusResponse)
+def get_codegen_status():
+    """Return codegen configuration, host validator availability, and sandbox status."""
+    return probe_codegen_status()

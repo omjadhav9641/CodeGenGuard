@@ -12,7 +12,7 @@ from pydantic import BaseModel
 
 # Flexible import support whether launched from backend/ or project root
 try:
-    from backend.app.config import DATA_DIR, PROJECT_ROOT, load_project_env
+    from backend.app.config import DATA_DIR, PROJECT_ROOT, get_codegen_enabled, load_project_env
     from backend.app.ingest import clone_or_locate_repo, find_python_files, find_source_files, sanitize_repo_id, normalize_repo_input
     from backend.app.metrics import compute_repo_metrics
     from backend.app.gitstats import analyze_git_history
@@ -28,7 +28,7 @@ try:
         get_active_stack_info,
     )
 except ImportError:
-    from app.config import DATA_DIR, PROJECT_ROOT, load_project_env
+    from app.config import DATA_DIR, PROJECT_ROOT, get_codegen_enabled, load_project_env
     from app.ingest import clone_or_locate_repo, find_python_files, find_source_files, sanitize_repo_id, normalize_repo_input
     from app.metrics import compute_repo_metrics
     from app.gitstats import analyze_git_history
@@ -69,6 +69,13 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+if get_codegen_enabled():
+    try:
+        from backend.app.codegen.router import router as codegen_router
+    except ImportError:
+        from app.codegen.router import router as codegen_router
+    app.include_router(codegen_router)
 
 
 class AnalyzeRequest(BaseModel):

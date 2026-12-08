@@ -60,3 +60,56 @@ def get_neo4j_settings() -> dict:
         "user": os.environ.get("NEO4J_USER", "neo4j"),
         "password": os.environ.get("NEO4J_PASSWORD", ""),
     }
+
+
+def _parse_bool_env(name: str, default: bool = False) -> bool:
+    load_project_env()
+    raw = os.environ.get(name)
+    if raw is None:
+        return default
+    return raw.strip().lower() in ("1", "true", "yes", "on")
+
+
+def _parse_int_env(name: str, default: int, minimum: int = 1) -> int:
+    load_project_env()
+    raw = os.environ.get(name)
+    if raw is None or not raw.strip():
+        return default
+    try:
+        return max(minimum, int(raw.strip()))
+    except ValueError:
+        return default
+
+
+def get_codegen_enabled() -> bool:
+    return _parse_bool_env("CODEGEN_ENABLED", default=False)
+
+
+def get_codegen_max_files() -> int:
+    return _parse_int_env("CODEGEN_MAX_FILES", default=5, minimum=1)
+
+
+def get_codegen_max_diff_lines() -> int:
+    return _parse_int_env("CODEGEN_MAX_DIFF_LINES", default=500, minimum=1)
+
+
+def get_codegen_sandbox_mode() -> str:
+    load_project_env()
+    mode = (os.environ.get("CODEGEN_SANDBOX") or "docker").strip().lower()
+    if mode not in ("docker", "off"):
+        raise ValueError(f"Unsupported CODEGEN_SANDBOX='{mode}'. Valid options: docker, off.")
+    return mode
+
+
+def get_codegen_check_timeout_sec() -> int:
+    return _parse_int_env("CODEGEN_CHECK_TIMEOUT_SEC", default=60, minimum=5)
+
+
+def get_codegen_config() -> dict:
+    return {
+        "enabled": get_codegen_enabled(),
+        "max_files": get_codegen_max_files(),
+        "max_diff_lines": get_codegen_max_diff_lines(),
+        "sandbox": get_codegen_sandbox_mode(),
+        "check_timeout_sec": get_codegen_check_timeout_sec(),
+    }

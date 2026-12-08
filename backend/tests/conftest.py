@@ -12,3 +12,4 @@ def _default_fallback_backends_for_unit_tests(monkeypatch):
     monkeypatch.setenv("GRAPH_STORE", "networkx")
     monkeypatch.setenv("VECTOR_STORE", "faiss")
     monkeypatch.setenv("PARSER", "ast")
+    monkeypatch.setenv("CODEGEN_ENABLED", "false")
