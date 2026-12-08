@@ -305,7 +305,12 @@ When enabled in `.env`, **CodeGenGuard** adds an isolated Code Generation & Vali
 
 > ⚠️ **Important:** Passing checks does **not** guarantee that generated code is correct or secure. See [docs/CODEGEN.md](docs/CODEGEN.md) for the full safety model and check definitions.
 
-<!-- Optional screenshot placeholder: docs/screenshots/codegen-validation.png -->
+<div align="center">
+
+### 🛠️ Code Generation & Validation: diff viewer and isolated checks
+<img src="docs/screenshots/codegen-validation.png" alt="Code Generation and Validation view" width="92%" />
+
+</div>
 
 ---
 
